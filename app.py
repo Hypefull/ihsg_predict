@@ -3,6 +3,7 @@ IHSG Next-Day Direction Predictor
 Run:
     pip install -r requirements.txt yfinance
     py -m streamlit run app.py
+    hahahahah
 
 Place best_model.joblib in the same directory as this file.
 The model expects the 25 engineered features listed in FEATURE_COLUMNS.
