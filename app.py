@@ -705,6 +705,10 @@ def page_auto(model):
 
     st.caption("Waktu ideal pengambilan data: setelah penutupan bursa pukul 16.15 WIB agar candlestick harian sudah final.")
 
+    if target_obs_date is None:
+        st.warning("Silakan pilih tanggal referensi observasi terlebih dahulu.")
+        return
+
     try:
         auto_vals, actual_obs_date, ihsg_close, fx_close, note, recent_ohlcv = fetch_latest_features(
             target_obs_date.strftime("%Y-%m-%d")
@@ -739,8 +743,11 @@ def page_auto(model):
         with st.container():
             bulan_id = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
                         "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
-            chart_df = recent_ohlcv.reset_index().rename(columns={"index": "Tanggal"})
-            chart_df["Tanggal"] = pd.to_datetime(chart_df["Tanggal"])
+            chart_df = recent_ohlcv.copy()
+            chart_df.index = pd.to_datetime(chart_df.index)
+            chart_df.index.name = "Tanggal"
+            chart_df = chart_df.reset_index()
+
             chart_df["TanggalKey"] = chart_df["Tanggal"].apply(
                 lambda d: f"{d.day:02d} {bulan_id[d.month]} {d.year}"
             )
