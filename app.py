@@ -30,7 +30,6 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 TRAIN_SKLEARN_VERSION = "1.6.1"
 
-
 # --------------------------------------------------------------------------
 # Kelas kustom yang dirujuk model (harus sama persis dengan notebook training)
 # --------------------------------------------------------------------------
@@ -59,7 +58,6 @@ try:
 except Exception:
     pass
 
-
 # --------------------------------------------------------------------------
 # Feature engineering: SALINAN PERSIS dari notebook
 # --------------------------------------------------------------------------
@@ -68,7 +66,6 @@ def rsi(close, n=14):
     up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
     dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
     return 100 - 100 / (1 + up / dn)
-
 
 def build_features(df, lag_fx=True):
     X = pd.DataFrame(index=df.index)
@@ -114,7 +111,6 @@ def build_features(df, lag_fx=True):
     X["macd_cross"] = np.where(macd > sig, "bullish", "bearish")
     return X
 
-
 FEATURE_COLUMNS = [
     "ret_1d", "ret_5d", "ret_10d",
     "close_sma5", "close_ema5", "close_sma10", "close_ema10",
@@ -139,6 +135,8 @@ DEFAULTS = {
     "fx_close_sma10": 1.0, "fx_vol10": 0.003,
 }
 
+HARI_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
 st.set_page_config(
     page_title="IHSG Direction Predictor",
     page_icon="📈",
@@ -146,119 +144,279 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-DARK = dict(paper="#0B1220", card="#131D30", ink="#E6ECF5", muted="#93A1B8", line="#26334A",
-            up="#34D399", upbg="#0F2E27", upline="#1D5C4A", down="#F87171", downbg="#35181B",
-            downline="#6B2C31", blue="#3B82F6", bluehover="#2F6FDB", side="#0F182A", hero="#16233D")
-
+DARK = dict(
+    paper="#0A101D", card="#111A2E", card2="#162138", ink="#E8EEF8", muted="#94A3B8", line="#22304A",
+    up="#34D399", upbg="#0D2B24", upline="#1B5747", down="#F87171", downbg="#32161A",
+    downline="#682930", blue="#3B82F6", bluehover="#2563EB", bluesoft="#172744",
+    side="#0D1526", hero="#131E36", hero2="#1B2B4B", heroline="#2A3F6B",
+)
 
 def build_css() -> str:
-    v = ";".join(f"--{k}:{val}" for k, val in DARK.items())
-    return """<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-:root{%s; color-scheme:dark;}
-html, body, [class*="css"], .stApp, button, input, textarea { font-family:'Plus Jakarta Sans', system-ui, sans-serif; }
-.stApp, [data-testid="stAppViewContainer"] { background:var(--paper); }
-.stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-.stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stMarkdownContainer"] { color:var(--ink); }
-.stApp .stCaption, .stApp [data-testid="stCaptionContainer"] { color:var(--muted); }
-.block-container { max-width:1080px; padding:2.2rem 1.4rem 3rem 1.4rem; }
+    vars_css = ";".join(f"--{k}:{val}" for k, val in DARK.items())
+    template = """<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-/* header: keep sidebar toggle visible, hide only Streamlit's own menu/deploy */
-header[data-testid="stHeader"] { background:transparent; }
+:root { __VARS__; color-scheme: dark; }
+
+html, body, [class*="css"], .stApp, button, input, textarea {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.stApp, [data-testid="stAppViewContainer"] { background: var(--paper); }
+.stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stMarkdownContainer"] { color: var(--ink); }
+.stApp .stCaption, .stApp [data-testid="stCaptionContainer"] { color: var(--muted); }
+.block-container { max-width: 1120px; padding: 2rem 1.5rem 3rem 1.5rem; }
+
+/* Header & sidebar toggle */
+header[data-testid="stHeader"] { background: transparent; }
 [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
-[data-testid="stStatusWidget"], #MainMenu, footer { display:none !important; }
+[data-testid="stStatusWidget"], #MainMenu, footer { display: none !important; }
 [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button,
 [data-testid="collapsedControl"] button, [data-testid="stSidebarCollapseButton"] button {
-  background:var(--blue) !important; color:#fff !important; border:2px solid var(--blue) !important;
-  border-radius:12px !important; min-width:48px; min-height:48px; opacity:1 !important; visibility:visible !important;
-  box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  background: var(--blue) !important; color: #fff !important; border: 2px solid var(--blue) !important;
+  border-radius: 12px !important; min-width: 44px; min-height: 44px; opacity: 1 !important;
+  visibility: visible !important; box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
+}
 [data-testid="stExpandSidebarButton"] *, [data-testid="stSidebarCollapsedControl"] button *,
 [data-testid="collapsedControl"] button *, [data-testid="stSidebarCollapseButton"] button * {
-  color:#fff !important; fill:#fff !important; stroke:#fff !important; opacity:1 !important; }
-
-/* sidebar */
-[data-testid="stSidebar"] { background:var(--side); border-right:1px solid var(--line); }
-[data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] { padding-top:1.2rem; }
-.brand { display:flex; gap:.7rem; align-items:center; margin:.2rem 0 1.2rem 0; }
-.brand .logo { width:40px; height:40px; border-radius:12px; background:var(--blue); color:#fff;
-  display:flex; align-items:center; justify-content:center; font-size:1.2rem; }
-.brand b { font-size:1.05rem; font-weight:800; color:var(--ink); display:block; line-height:1.2; }
-.brand small { color:var(--muted); font-size:.78rem; }
-[data-testid="stSidebar"] [role="radiogroup"] { gap:.3rem; }
-[data-testid="stSidebar"] [role="radiogroup"] label { padding:.65rem .8rem; border-radius:12px; width:100%%;
-  border:1px solid transparent; cursor:pointer; }
-[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display:none; }
-[data-testid="stSidebar"] [role="radiogroup"] label:hover { background:var(--paper); }
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background:var(--blue); }
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#fff !important; }
-[data-testid="stSidebar"] [role="radiogroup"] label p { font-weight:600; font-size:.95rem; }
-
-/* hero */
-.hero { background:var(--hero); border-radius:20px; padding:1.8rem 2rem; margin-bottom:1.4rem; }
-.hero h1 { font-size:2rem; font-weight:800; letter-spacing:-.02em; margin:0 0 .35rem 0; padding:0; color:#fff !important; }
-.hero p { margin:0; color:#B8C4D8 !important; max-width:52ch; line-height:1.55; font-size:.97rem; }
-
-/* cards & widgets */
-div[data-testid="stMetric"] { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1.1rem; }
-div[data-testid="stMetricLabel"] p { color:var(--muted) !important; font-weight:600; font-size:.85rem; }
-div[data-testid="stMetricValue"] { font-weight:800; letter-spacing:-.01em; }
-div[data-testid="stForm"], div[data-testid="stExpander"], [data-testid="stFileUploaderDropzone"] {
-  background:var(--card); border:1px solid var(--line); border-radius:14px; }
-div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary { background:transparent; }
-div[data-baseweb="input"], div[data-baseweb="base-input"], div[data-baseweb="select"] > div, div[data-baseweb="input"] input {
-  background:var(--paper) !important; color:var(--ink) !important; border-color:var(--line) !important; }
-div[data-baseweb="select"] span, div[data-baseweb="select"] svg { color:var(--ink) !important; fill:var(--ink) !important; }
-div[data-baseweb="popover"] ul, div[data-baseweb="popover"] [role="listbox"], div[data-baseweb="calendar"] {
-  background:var(--card) !important; color:var(--ink) !important; }
-div[data-baseweb="popover"] li { color:var(--ink) !important; }
-button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputStepUp"] { background:var(--paper); color:var(--ink); }
-.stButton > button, .stDownloadButton > button, div[data-testid="stFormSubmitButton"] > button {
-  border-radius:12px; font-weight:700; padding:.7rem 1.1rem; min-height:48px;
-  border:2px solid var(--blue); background:var(--card); color:var(--blue); }
-.stButton > button p, .stDownloadButton > button p { color:var(--blue) !important; font-weight:700; }
-.stButton > button:hover, .stDownloadButton > button:hover { background:var(--blue); }
-.stButton > button:hover p, .stDownloadButton > button:hover p { color:#fff !important; }
-.stButton > button[kind="primary"], div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
-  background:var(--blue); border-color:var(--blue); color:#fff; box-shadow:0 3px 10px rgba(0,0,0,.2); }
-.stButton > button[kind="primary"] p, div[data-testid="stFormSubmitButton"] > button[kind="primary"] p { color:#fff !important; }
-.stButton > button[kind="primary"]:hover { background:var(--bluehover); border-color:var(--bluehover); }
-.stButton > button:focus-visible { outline:3px solid #8DB4EA; outline-offset:2px; }
-
-/* top menu (shown on phone/tablet so the menu is always visible) */
-.st-key-nav_top { display:none; }
-.st-key-nav_top [role="radiogroup"] { display:flex; flex-wrap:wrap; gap:.5rem; }
-.st-key-nav_top [role="radiogroup"] label { flex:1 1 45%%; justify-content:center; padding:.7rem .6rem; border-radius:12px;
-  border:2px solid var(--line); background:var(--card); cursor:pointer; }
-.st-key-nav_top [role="radiogroup"] label > div:first-child { display:none; }
-.st-key-nav_top [role="radiogroup"] label:has(input:checked) { background:var(--blue); border-color:var(--blue); }
-.st-key-nav_top [role="radiogroup"] label:has(input:checked) p { color:#fff !important; }
-.st-key-nav_top [role="radiogroup"] label p { font-weight:700; font-size:.88rem; text-align:center; }
-h4 { font-weight:700; letter-spacing:-.01em; }
-
-/* verdict */
-.verdict { border-radius:18px; padding:1.6rem 1.8rem; margin:1rem 0 1.2rem 0; border:1px solid; }
-.verdict.up { background:var(--upbg); border-color:var(--upline); }
-.verdict.down { background:var(--downbg); border-color:var(--downline); }
-.verdict .small { font-size:.9rem; font-weight:600; color:var(--muted) !important; margin:0 0 .2rem 0; }
-.verdict .big { font-size:2.6rem; font-weight:800; letter-spacing:-.03em; line-height:1.1; margin:0; }
-.verdict.up .big { color:var(--up) !important; } .verdict.down .big { color:var(--down) !important; }
-.verdict .sub { margin:.5rem 0 0 0; font-size:.95rem; }
-.probbar { display:flex; height:14px; border-radius:999px; overflow:hidden; background:var(--line); margin:1.1rem 0 .5rem 0; }
-.probbar .u { background:var(--up); } .probbar .d { background:var(--down); }
-.problegend { display:flex; justify-content:space-between; font-weight:700; font-size:.95rem; }
-.problegend .u { color:var(--up); } .problegend .d { color:var(--down); }
-.disclaimer { color:var(--muted) !important; font-size:.85rem; line-height:1.5; border-left:3px solid var(--line); padding-left:.8rem; margin-top:1rem; }
-.foot { color:var(--muted) !important; font-size:.82rem; text-align:center; margin-top:1.5rem; }
-
-@media (max-width:900px){ .block-container{ padding:3.4rem 1rem 2.5rem 1rem; } .st-key-nav_top{ display:block; margin-bottom:1rem; } }
-@media (max-width:640px){
-  .block-container{ padding:3.4rem .8rem 2rem .8rem; }
-  .hero{ padding:1.3rem 1.2rem; border-radius:16px; } .hero h1{ font-size:1.5rem; }
-  .verdict{ padding:1.2rem 1.2rem; } .verdict .big{ font-size:2rem; }
-  div[data-testid="stMetricValue"]{ font-size:1.4rem; }
+  color: #fff !important; fill: #fff !important; stroke: #fff !important; opacity: 1 !important;
 }
-</style>""" % v
 
+/* Sidebar */
+[data-testid="stSidebar"] { background: var(--side); border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] { padding-top: 1.2rem; }
+.brand {
+  display: flex; gap: .75rem; align-items: center; padding: .25rem 0 1rem 0;
+  border-bottom: 1px solid var(--line); margin-bottom: 1rem;
+}
+.brand .logo {
+  width: 42px; height: 42px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--blue), var(--bluehover));
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: 1.25rem; box-shadow: 0 4px 12px rgba(59, 130, 246, .28); flex-shrink: 0;
+}
+.brand b { font-size: 1.05rem; font-weight: 800; color: var(--ink); display: block; line-height: 1.2; }
+.brand small { color: var(--muted); font-size: .78rem; }
+
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .35rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  padding: .68rem .85rem; border-radius: 12px; width: 100%;
+  border: 1px solid transparent; cursor: pointer; transition: all .15s ease;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: var(--card); border-color: var(--line); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+  background: var(--blue); box-shadow: 0 4px 12px rgba(59, 130, 246, .28);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label p { font-weight: 600; font-size: .94rem; }
+
+.side-status {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: .75rem .85rem; margin-bottom: .85rem; font-size: .8rem;
+}
+.side-status .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: .35rem; }
+.side-status .row:last-child { margin-bottom: 0; }
+.side-status .lbl { color: var(--muted); }
+.side-status .val { font-weight: 700; color: var(--ink); }
+.dot-ok { color: var(--up); font-weight: 800; }
+
+/* Hero Banner */
+.hero {
+  background: linear-gradient(135deg, var(--hero) 0%, var(--hero2) 100%);
+  border: 1px solid var(--heroline); border-radius: 20px;
+  padding: 1.65rem 1.95rem; margin-bottom: 1.35rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+.hero-badge {
+  display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: #93C5FD !important; background: rgba(59, 130, 246, .18);
+  border: 1px solid rgba(147, 197, 253, .28); padding: .22rem .65rem;
+  border-radius: 999px; margin-bottom: .6rem;
+}
+.hero h1 {
+  font-size: 1.85rem; font-weight: 800; letter-spacing: -.02em;
+  margin: 0 0 .35rem 0; padding: 0; color: #fff !important;
+}
+.hero p { margin: 0; color: #CBD5E1 !important; max-width: 60ch; line-height: 1.55; font-size: .95rem; }
+
+/* Custom KPI Grid */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem; margin: .6rem 0 1.1rem 0;
+}
+.kpi-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 1rem 1.1rem; transition: border-color .15s ease;
+}
+.kpi-card:hover { border-color: var(--blue); }
+.kpi-title {
+  font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted) !important; margin: 0 0 .35rem 0;
+}
+.kpi-val {
+  font-size: 1.42rem; font-weight: 800; letter-spacing: -.02em;
+  color: var(--ink) !important; margin: 0 0 .4rem 0; line-height: 1.2;
+}
+.kpi-sub { font-size: .8rem; color: var(--muted) !important; margin: 0; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; padding: .15rem .5rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 700; border: 1px solid transparent;
+}
+.pill.up { background: var(--upbg); color: var(--up) !important; border-color: var(--upline); }
+.pill.down { background: var(--downbg); color: var(--down) !important; border-color: var(--downline); }
+.pill.neu { background: var(--bluesoft); color: var(--blue) !important; border-color: var(--line); }
+
+/* Section Card */
+.sec-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 1.15rem 1.25rem; margin-bottom: 1rem;
+}
+.sec-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: .65rem; flex-wrap: wrap; gap: .5rem;
+}
+.sec-head h4 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--ink) !important; }
+.sec-head span { font-size: .8rem; color: var(--muted) !important; }
+
+/* Feature Category Grid inside Expander */
+.feat-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem; margin-top: .4rem;
+}
+.feat-box {
+  background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+  padding: .85rem 1rem;
+}
+.feat-box h5 {
+  margin: 0 0 .55rem 0; font-size: .84rem; font-weight: 700; color: var(--blue) !important;
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.feat-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: .28rem 0; border-bottom: 1px dashed var(--line); font-size: .84rem;
+}
+.feat-row:last-child { border-bottom: none; }
+.feat-name { color: var(--muted); font-weight: 500; }
+.feat-val { color: var(--ink); font-weight: 700; }
+
+/* Native Streamlit Widgets */
+div[data-testid="stMetric"] {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1.1rem;
+}
+div[data-testid="stMetricLabel"] p { color: var(--muted) !important; font-weight: 600; font-size: .84rem; }
+div[data-testid="stMetricValue"] { font-weight: 800; letter-spacing: -.01em; }
+div[data-testid="stForm"], div[data-testid="stExpander"], [data-testid="stFileUploaderDropzone"] {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+}
+div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary { background: transparent; }
+div[data-baseweb="input"], div[data-baseweb="base-input"], div[data-baseweb="select"] > div, div[data-baseweb="input"] input {
+  background: var(--paper) !important; color: var(--ink) !important; border-color: var(--line) !important;
+}
+div[data-baseweb="select"] span, div[data-baseweb="select"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
+div[data-baseweb="popover"] ul, div[data-baseweb="popover"] [role="listbox"], div[data-baseweb="calendar"] {
+  background: var(--card) !important; color: var(--ink) !important;
+}
+div[data-baseweb="popover"] li { color: var(--ink) !important; }
+button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputStepUp"] {
+  background: var(--paper); color: var(--ink);
+}
+
+/* Buttons */
+.stButton > button, .stDownloadButton > button, div[data-testid="stFormSubmitButton"] > button {
+  border-radius: 12px; font-weight: 700; padding: .68rem 1.15rem; min-height: 46px;
+  border: 1.5px solid var(--blue); background: var(--card); color: var(--blue);
+  transition: all .15s ease;
+}
+.stButton > button p, .stDownloadButton > button p { color: var(--blue) !important; font-weight: 700; }
+.stButton > button:hover, .stDownloadButton > button:hover { background: var(--blue); }
+.stButton > button:hover p, .stDownloadButton > button:hover p { color: #fff !important; }
+.stButton > button[kind="primary"], div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
+  background: linear-gradient(135deg, var(--blue), var(--bluehover));
+  border-color: var(--blue); color: #fff; box-shadow: 0 4px 14px rgba(59, 130, 246, .28);
+}
+.stButton > button[kind="primary"] p, div[data-testid="stFormSubmitButton"] > button[kind="primary"] p {
+  color: #fff !important;
+}
+.stButton > button[kind="primary"]:hover { filter: brightness(1.06); }
+.stButton > button:focus-visible { outline: 3px solid #8DB4EA; outline-offset: 2px; }
+
+/* Top menu for mobile/tablet */
+.st-key-nav_top { display: none; }
+.st-key-nav_top [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: .5rem; }
+.st-key-nav_top [role="radiogroup"] label {
+  flex: 1 1 45%; justify-content: center; padding: .68rem .6rem; border-radius: 12px;
+  border: 1.5px solid var(--line); background: var(--card); cursor: pointer;
+}
+.st-key-nav_top [role="radiogroup"] label > div:first-child { display: none; }
+.st-key-nav_top [role="radiogroup"] label:has(input:checked) { background: var(--blue); border-color: var(--blue); }
+.st-key-nav_top [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+.st-key-nav_top [role="radiogroup"] label p { font-weight: 700; font-size: .88rem; text-align: center; }
+
+/* Verdict Card */
+.verdict {
+  border-radius: 20px; padding: 1.65rem 1.85rem; margin: 1.1rem 0 1.2rem 0;
+  border: 1.5px solid; box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+.verdict.up { background: var(--upbg); border-color: var(--upline); }
+.verdict.down { background: var(--downbg); border-color: var(--downline); }
+.verdict-top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  flex-wrap: wrap; gap: .75rem;
+}
+.verdict .small {
+  font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--muted) !important; margin: 0 0 .25rem 0;
+}
+.verdict .big { font-size: 2.5rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin: 0; }
+.verdict.up .big { color: var(--up) !important; }
+.verdict.down .big { color: var(--down) !important; }
+.conf-badge {
+  padding: .35rem .75rem; border-radius: 999px; font-size: .8rem; font-weight: 700;
+  background: var(--card); border: 1px solid var(--line); color: var(--ink) !important;
+}
+.verdict .sub { margin: .6rem 0 0 0; font-size: .95rem; color: var(--ink) !important; }
+.probbar {
+  display: flex; height: 14px; border-radius: 999px; overflow: hidden;
+  background: var(--line); margin: 1.15rem 0 .55rem 0; gap: 2px;
+}
+.probbar .u { background: var(--up); border-radius: 999px 0 0 999px; }
+.probbar .d { background: var(--down); border-radius: 0 999px 999px 0; }
+.problegend { display: flex; justify-content: space-between; font-weight: 700; font-size: .95rem; }
+.problegend .u { color: var(--up); }
+.problegend .d { color: var(--down); }
+
+.disclaimer {
+  color: var(--muted) !important; font-size: .84rem; line-height: 1.55;
+  background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--blue); border-radius: 12px;
+  padding: .85rem 1rem; margin-top: .9rem;
+}
+.foot { color: var(--muted) !important; font-size: .82rem; text-align: center; margin-top: 1.8rem; }
+
+@media (max-width: 960px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feat-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .block-container { padding: 3.4rem 1rem 2.5rem 1rem; }
+  .st-key-nav_top { display: block; margin-bottom: 1rem; }
+}
+@media (max-width: 640px) {
+  .block-container { padding: 3.4rem .85rem 2rem .85rem; }
+  .kpi-grid { grid-template-columns: 1fr; }
+  .hero { padding: 1.35rem 1.25rem; border-radius: 16px; }
+  .hero h1 { font-size: 1.48rem; }
+  .verdict { padding: 1.25rem 1.25rem; }
+  .verdict .big { font-size: 2rem; }
+}
+</style>"""
+    return template.replace("__VARS__", vars_css)
 
 # --------------------------------------------------------------------------
 # Pengambilan data dan perhitungan fitur (memakai build_features dari notebook)
@@ -268,7 +426,6 @@ def _extract_close_series(df: pd.DataFrame) -> pd.Series:
     s = pd.to_numeric(close, errors="coerce").dropna()
     s.index = pd.to_datetime(s.index).tz_localize(None).normalize()
     return s[~s.index.duplicated(keep="last")]
-
 
 def _extract_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     names = ["Open", "High", "Low", "Close", "Volume"]
@@ -289,7 +446,7 @@ def fetch_latest_features(as_of_date_str: str):
     """
     Ambil IHSG (^JKSE) dan USD/IDR (IDR=X) sampai as_of_date_str, hitung 25 fitur
     dengan fungsi yang sama seperti notebook, dan kembalikan fitur hari bursa terakhir.
-    Return: (features, obs_date_str, ihsg_close, fx_close, catatan)
+    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_close_series)
     """
     end_dt = datetime.strptime(as_of_date_str, "%Y-%m-%d") + timedelta(days=1)
     start_dt = end_dt - timedelta(days=300)   # cukup panjang agar EMA/RSI stabil
@@ -333,9 +490,16 @@ def fetch_latest_features(as_of_date_str: str):
 
     features = {c: (float(last[c]) if c in NUMERIC_FEATURES else str(last[c])) for c in FEATURE_COLUMNS}
     obs_date = pd.Timestamp(df.index[-1])
-    return (features, obs_date.strftime("%Y-%m-%d"),
-            float(df["ihsg_Close"].iloc[-1]), float(fx_close.iloc[-1]), " ".join(notes))
-
+    recent_close = df["ihsg_Close"].tail(30).copy()
+    recent_close.name = "IHSG"
+    return (
+        features,
+        obs_date.strftime("%Y-%m-%d"),
+        float(df["ihsg_Close"].iloc[-1]),
+        float(df["fx_Close"].iloc[-1]),
+        " ".join(notes),
+        recent_close,
+    )
 
 # --------------------------------------------------------------------------
 # Model
@@ -349,7 +513,6 @@ def load_model():
             "di folder yang sama dengan app.py."
         )
     return joblib.load(model_path)
-
 
 def prepare_input(df):
     missing = [c for c in FEATURE_COLUMNS if c not in df.columns]
@@ -379,13 +542,19 @@ def prepare_input(df):
             raise ValueError(f"Nilai {col} tidak valid: {invalid}. Pilihan yang diterima: {sorted(valid)}")
     return X
 
-
 def prediction_label(value):
     try:
         return "NAIK" if int(value) == 1 else "TURUN"
     except Exception:
         return str(value)
 
+def _confidence_label(p_up: float) -> str:
+    margin = abs(p_up - 0.5)
+    if margin < 0.04:
+        return "Keyakinan Sangat Rendah (Mendekati Netral)"
+    if margin < 0.10:
+        return "Keyakinan Moderat"
+    return "Keyakinan Tinggi"
 
 def render_prediction_result(model, X: pd.DataFrame, obs_label: Optional[str] = None):
     pred = model.predict(X)[0]
@@ -402,154 +571,301 @@ def render_prediction_result(model, X: pd.DataFrame, obs_label: Optional[str] = 
         p_down = float(probs[classes.index(0)]) if 0 in classes else None
 
     sub = (
-        f"Berdasarkan data penutupan <b>{obs_label}</b> untuk hari bursa berikutnya."
-        if obs_label else "Berdasarkan fitur yang Anda masukkan."
+        f"Berdasarkan data penutupan <b class='mono'>{obs_label}</b> untuk hari bursa berikutnya."
+        if obs_label else "Berdasarkan 25 fitur yang Anda masukkan."
     )
+    badge = ""
     bar = ""
     if p_up is not None and p_down is not None:
+        badge = f'<span class="conf-badge">{_confidence_label(p_up)}</span>'
         bar = (
             f'<div class="probbar"><div class="u" style="width:{p_up*100:.1f}%"></div>'
             f'<div class="d" style="width:{p_down*100:.1f}%"></div></div>'
-            f'<div class="problegend"><span class="u">Naik {p_up:.1%}</span>'
-            f'<span class="d">Turun {p_down:.1%}</span></div>'
+            f'<div class="problegend"><span class="u mono">▲ Naik {p_up:.1%}</span>'
+            f'<span class="d mono">▼ Turun {p_down:.1%}</span></div>'
         )
     st.markdown(
-        f'''<div class="verdict {cls}">
-        <p class="small">Prediksi arah IHSG</p>
-        <p class="big">{arrow} {label}</p>
-        <p class="sub">{sub}</p>{bar}</div>''',
+        f'<div class="verdict {cls}">'
+        f'<div class="verdict-top"><div><p class="small">Prediksi Arah IHSG</p>'
+        f'<p class="big">{arrow} {label}</p></div>{badge}</div>'
+        f'<p class="sub">{sub}</p>{bar}</div>',
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<div class="disclaimer">Ini keluaran model machine learning, bukan saran '
-        'investasi atau jaminan pergerakan IHSG. Arah harian IHSG sangat sulit ditebak; '
-        'probabilitas yang mendekati 50% berarti model hampir tidak yakin.</div>',
+        '<div class="disclaimer"><b>Catatan:</b> Ini adalah keluaran model <i>machine learning</i>, '
+        'bukan saran investasi atau jaminan pergerakan IHSG. Pergerakan harian indeks sangat '
+        'dipengaruhi sentimen eksternal; probabilitas di sekitar 50% menandakan sinyal netral.</div>',
         unsafe_allow_html=True,
     )
 
+def hero(badge: str, title: str, text: str):
+    st.markdown(
+        f'<div class="hero"><span class="hero-badge">{badge}</span>'
+        f'<h1>{title}</h1><p>{text}</p></div>',
+        unsafe_allow_html=True,
+    )
 
-def hero(title: str, text: str):
-    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{text}</p></div>', unsafe_allow_html=True)
+def _fmt_pct_pill(val: float, invert: bool = False) -> str:
+    cls = "up" if (val >= 0 and not invert) or (val < 0 and invert) else "down"
+    sign = "+" if val >= 0 else ""
+    return f'<span class="pill {cls} mono">{sign}{val*100:.2f}%</span>'
 
+def _render_feature_cards(vals: dict):
+    groups = [
+        ("Return & Moving Average", [
+            ("ret_1d", f"{vals['ret_1d']*100:+.2f}%"),
+            ("ret_5d", f"{vals['ret_5d']*100:+.2f}%"),
+            ("ret_10d", f"{vals['ret_10d']*100:+.2f}%"),
+            ("close_sma5 / ema5", f"{vals['close_sma5']:.4f} / {vals['close_ema5']:.4f}"),
+            ("close_sma10 / ema10", f"{vals['close_sma10']:.4f} / {vals['close_ema10']:.4f}"),
+            ("close_sma20 / ema20", f"{vals['close_sma20']:.4f} / {vals['close_ema20']:.4f}"),
+        ]),
+        ("Momentum & Volatilitas", [
+            ("rsi14", f"{vals['rsi14']:.2f}"),
+            ("macd / signal", f"{vals['macd']:+.5f} / {vals['macd_signal']:+.5f}"),
+            ("bb_pctb", f"{vals['bb_pctb']:.4f}"),
+            ("stoch_k", f"{vals['stoch_k']:.2f}"),
+            ("atr14_pct", f"{vals['atr14_pct']*100:.2f}%"),
+            ("vol10 / volume_chg", f"{vals['vol10']*100:.2f}% / {vals['volume_chg']*100:+.1f}%"),
+        ]),
+        ("Kurs USD/IDR (Lag 1 Hari)", [
+            ("fx_ret_1d", f"{vals['fx_ret_1d']*100:+.2f}%"),
+            ("fx_ret_5d", f"{vals['fx_ret_5d']*100:+.2f}%"),
+            ("fx_close_sma10", f"{vals['fx_close_sma10']:.4f}"),
+            ("fx_vol10", f"{vals['fx_vol10']*100:.2f}%"),
+        ]),
+        ("Kalender & Sinyal Kategorikal", [
+            ("day_of_week", f"{vals['day_of_week']} ({HARI_ID[int(vals['day_of_week'])]})"),
+            ("month", f"Bulan ke-{vals['month']}"),
+            ("rsi_zone", vals["rsi_zone"].upper()),
+            ("macd_cross", vals["macd_cross"].upper()),
+        ]),
+    ]
+    cards_html = []
+    for title, rows in groups:
+        row_items = "".join(
+            f'<div class="feat-row"><span class="feat-name">{k}</span>'
+            f'<span class="feat-val mono">{v}</span></div>'
+            for k, v in rows
+        )
+        cards_html.append(f'<div class="feat-box"><h5>{title}</h5>{row_items}</div>')
+    st.markdown(f'<div class="feat-grid">{"".join(cards_html)}</div>', unsafe_allow_html=True)
 
 def page_auto(model):
-    hero("Prediksi Otomatis",
-         "Ambil data pasar terbaru dari Yahoo Finance, hitung indikator, lalu prediksi arah IHSG di hari bursa berikutnya.")
+    hero(
+        "IDX Composite • ^JKSE",
+        "Prediksi Otomatis",
+        "Ambil data pasar terbaru dari Yahoo Finance, hitung 25 indikator teknikal & makro, lalu prediksi arah IHSG di hari bursa berikutnya.",
+    )
+
     today_jkt = datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y-%m-%d")
-    col_d, col_b = st.columns([2, 1])
+    col_d, col_b = st.columns([3, 1])
     with col_d:
         target_obs_date = st.date_input(
-            "Tanggal referensi (WIB)",
+            "Tanggal referensi observasi (WIB)",
             value=datetime.strptime(today_jkt, "%Y-%m-%d").date(),
         )
     with col_b:
         st.write("")
         st.write("")
-        refresh_btn = st.button("🔄 Refresh data pasar", use_container_width=True)
+        refresh_btn = st.button("🔄 Refresh Data", use_container_width=True)
     if refresh_btn:
         fetch_latest_features.clear()
 
-    st.caption("Gunakan setelah bursa tutup (sekitar pukul 16.15 WIB) agar data hari ini sudah final.")
+    st.caption("Waktu ideal pengambilan data: setelah penutupan bursa pukul 16.15 WIB agar candlestick harian sudah final.")
 
     try:
-        auto_vals, actual_obs_date, ihsg_close, fx_close, note = fetch_latest_features(
+        auto_vals, actual_obs_date, ihsg_close, fx_close, note, recent_close = fetch_latest_features(
             target_obs_date.strftime("%Y-%m-%d")
         )
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Tanggal data observasi", actual_obs_date)
-        m2.metric("Penutupan IHSG", f"{ihsg_close:,.2f}")
-        m3.metric("Kurs USD/IDR", f"{fx_close:,.2f}")
+        day_name = HARI_ID[int(auto_vals["day_of_week"])]
+        rsi_val = auto_vals["rsi14"]
+        macd_lbl = auto_vals["macd_cross"].capitalize()
+        macd_cls = "up" if auto_vals["macd_cross"] == "bullish" else "down"
+
+        st.markdown(
+            f'<div class="kpi-grid">'
+            f'<div class="kpi-card"><p class="kpi-title">Data Observasi</p>'
+            f'<p class="kpi-val mono">{actual_obs_date}</p>'
+            f'<p class="kpi-sub"><span class="pill neu">{day_name}</span></p></div>'
+            f'<div class="kpi-card"><p class="kpi-title">Penutupan IHSG</p>'
+            f'<p class="kpi-val mono">{ihsg_close:,.2f}</p>'
+            f'<p class="kpi-sub">{_fmt_pct_pill(auto_vals["ret_1d"])} <span>vs hari sblm</span></p></div>'
+            f'<div class="kpi-card"><p class="kpi-title">Kurs USD/IDR</p>'
+            f'<p class="kpi-val mono">Rp {fx_close:,.2f}</p>'
+            f'<p class="kpi-sub">{_fmt_pct_pill(auto_vals["fx_ret_1d"], invert=True)} <span>lag 1h</span></p></div>'
+            f'<div class="kpi-card"><p class="kpi-title">Momentum Utama</p>'
+            f'<p class="kpi-val mono">RSI {rsi_val:.1f}</p>'
+            f'<p class="kpi-sub"><span class="pill {macd_cls}">MACD {macd_lbl}</span></p></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
         if note:
             st.info(note)
 
+        # Mini chart pergerakan 30 hari bursa terakhir
+        with st.container():
+            low_30, high_30 = float(recent_close.min()), float(recent_close.max())
+            st.markdown(
+                f'<div class="sec-card"><div class="sec-head">'
+                f'<h4>Tren Penutupan IHSG (30 Hari Bursa Terakhir)</h4>'
+                f'<span class="mono">Rentang: {low_30:,.2f} – {high_30:,.2f}</span>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+            st.area_chart(recent_close, height=185, color="#3B82F6", use_container_width=True)
+
         row = pd.DataFrame([auto_vals], columns=FEATURE_COLUMNS)
         X = prepare_input(row)
-        with st.expander("Lihat 25 fitur terhitung", expanded=False):
-            st.dataframe(X, use_container_width=True)
-        if st.button("🔮 Prediksi hari bursa berikutnya", type="primary", use_container_width=True):
+
+        with st.expander("🔍 Lihat rincian 25 fitur terhitung", expanded=False):
+            t1, t2 = st.tabs(["📊 Ringkasan per Kategori", "📋 Tabel Mentah (1×25)"])
+            with t1:
+                _render_feature_cards(auto_vals)
+            with t2:
+                st.dataframe(X, use_container_width=True)
+
+        st.write("")
+        if st.button("🔮 Prediksi Arah IHSG Hari Bursa Berikutnya", type="primary", use_container_width=True):
             render_prediction_result(model, X, obs_label=actual_obs_date)
     except Exception as e:
         st.error("Gagal mengambil atau memproses data otomatis: " + str(e))
 
-
 def page_csv(model):
-    hero("Upload CSV", "Prediksi banyak baris sekaligus. File harus memuat 25 kolom fitur.")
-    template = pd.DataFrame([{**DEFAULTS,
-        "day_of_week": "0", "month": "1",
-        "rsi_zone": "netral", "macd_cross": "bullish"
-    }])[FEATURE_COLUMNS]
-    st.download_button(
-        "⬇️ Unduh template CSV",
-        data=template.to_csv(index=False).encode("utf-8"),
-        file_name="template_fitur_ihsg.csv",
-        mime="text/csv",
+    hero(
+        "Batch Inference • CSV",
+        "Upload CSV",
+        "Prediksi banyak baris observasi sekaligus. File CSV wajib memuat seluruh 25 kolom fitur sesuai skema training.",
     )
-    st.caption("Kolom harus dihitung dengan rumus yang sama seperti notebook training "
-               "(mis. close_sma5 = harga / rata-rata 5 hari, bukan selisihnya).")
-    uploaded = st.file_uploader("Pilih file CSV", type=["csv"])
+    template = pd.DataFrame([{
+        **DEFAULTS,
+        "day_of_week": "0", "month": "1",
+        "rsi_zone": "netral", "macd_cross": "bullish",
+    }])[FEATURE_COLUMNS]
+
+    c_dl, c_info = st.columns([1, 2])
+    with c_dl:
+        st.download_button(
+            "⬇️ Unduh Template CSV",
+            data=template.to_csv(index=False).encode("utf-8"),
+            file_name="template_fitur_ihsg.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    with c_info:
+        st.caption(
+            "Pastikan setiap kolom dihitung dengan rumus yang identik dengan notebook training "
+            "(contoh: close_sma5 = harga penutupan dibagi rata-rata 5 hari, bukan selisihnya)."
+        )
+
+    uploaded = st.file_uploader("Pilih atau tarik file CSV ke sini", type=["csv"])
     if uploaded is not None:
         try:
             raw = pd.read_csv(uploaded)
             X = prepare_input(raw)
-            st.markdown("#### Pratinjau data")
-            st.dataframe(X.head(10), use_container_width=True)
-            if st.button("🔮 Prediksi data CSV", type="primary", use_container_width=True):
+            st.success(f"Validasi berhasil: {len(X):,} baris siap diprediksi dengan 25 fitur lengkap.")
+
+            with st.expander("Pratinjau 10 baris pertama", expanded=True):
+                st.dataframe(X.head(10), use_container_width=True)
+
+            if st.button("🔮 Jalankan Prediksi Batch CSV", type="primary", use_container_width=True):
                 preds = model.predict(X)
+                labels = [prediction_label(p) for p in preds]
                 result = raw.copy()
-                result["prediksi_arah_ihsg"] = [prediction_label(p) for p in preds]
+                result["prediksi_arah_ihsg"] = labels
+
+                n_total = len(labels)
+                n_up = sum(1 for x in labels if x == "NAIK")
+                n_down = n_total - n_up
+                avg_up_str = "-"
+
                 if hasattr(model, "predict_proba"):
                     probs = model.predict_proba(X)
                     classes = list(model.classes_)
                     if 1 in classes:
-                        result["probabilitas_naik"] = probs[:, classes.index(1)]
+                        p_up_arr = probs[:, classes.index(1)]
+                        result["probabilitas_naik"] = p_up_arr
+                        avg_up_str = f"{float(np.mean(p_up_arr)):.1%}"
                     if 0 in classes:
                         result["probabilitas_turun"] = probs[:, classes.index(0)]
-                st.markdown("#### Hasil prediksi")
+
+                st.markdown(
+                    f'<div class="kpi-grid">'
+                    f'<div class="kpi-card"><p class="kpi-title">Total Baris</p>'
+                    f'<p class="kpi-val mono">{n_total:,}</p><p class="kpi-sub">Observasi</p></div>'
+                    f'<div class="kpi-card"><p class="kpi-title">Prediksi Naik</p>'
+                    f'<p class="kpi-val mono" style="color:var(--up) !important">{n_up:,}</p>'
+                    f'<p class="kpi-sub"><span class="pill up mono">{n_up/n_total:.1%}</span></p></div>'
+                    f'<div class="kpi-card"><p class="kpi-title">Prediksi Turun</p>'
+                    f'<p class="kpi-val mono" style="color:var(--down) !important">{n_down:,}</p>'
+                    f'<p class="kpi-sub"><span class="pill down mono">{n_down/n_total:.1%}</span></p></div>'
+                    f'<div class="kpi-card"><p class="kpi-title">Rata-rata Prob. Naik</p>'
+                    f'<p class="kpi-val mono">{avg_up_str}</p><p class="kpi-sub">Seluruh baris</p></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
                 st.dataframe(result, use_container_width=True)
                 st.download_button(
-                    "⬇️ Unduh hasil prediksi",
+                    "⬇️ Unduh Hasil Prediksi (.csv)",
                     data=result.to_csv(index=False).encode("utf-8"),
                     file_name="hasil_prediksi_ihsg.csv",
                     mime="text/csv",
+                    use_container_width=True,
                 )
         except Exception as e:
             st.error(str(e))
 
-
 def page_manual(model):
-    hero("Input Manual",
-         "Isi nilai fitur sendiri untuk mencoba model. Nilai awal hanya contoh netral, bukan data pasar aktual.")
+    hero(
+        "Simulasi Fitur • Manual",
+        "Input Manual",
+        "Uji sensitivitas model dengan memasukkan nilai 25 fitur secara mandiri. Nilai bawaan merupakan kondisi netral, bukan data pasar aktual.",
+    )
     with st.form("manual_prediction"):
         values = {}
 
         def number_group(title, cols, hint=None):
-            st.markdown(f"**{title}**")
+            st.markdown(f"#### {title}")
             if hint:
                 st.caption(hint)
             cs = st.columns(3)
             for i, col in enumerate(cols):
                 with cs[i % 3]:
                     values[col] = st.number_input(col, value=float(DEFAULTS[col]), format="%.6f")
+            st.divider()
 
-        number_group("Return & rasio harga terhadap moving average", [
-            "ret_1d", "ret_5d", "ret_10d", "close_sma5", "close_ema5",
-            "close_sma10", "close_ema10", "close_sma20", "close_ema20"],
-            hint="close_sma/ema = harga penutupan dibagi rata-rata (1.0 = sama dengan rata-rata). "
-                 "Return berupa pecahan (0.01 = 1%).")
-        number_group("Momentum & volatilitas", [
-            "rsi14", "macd", "macd_signal", "bb_pctb", "stoch_k",
-            "atr14_pct", "vol10", "volume_chg"],
-            hint="macd dan macd_signal sudah dibagi harga penutupan (nilai kecil, mis. 0.003).")
-        number_group("Indikator USD/IDR (sudah di-lag 1 hari)", [
-            "fx_ret_1d", "fx_ret_5d", "fx_close_sma10", "fx_vol10"])
+        number_group(
+            "1. Return & Rasio Harga terhadap Moving Average",
+            [
+                "ret_1d", "ret_5d", "ret_10d", "close_sma5", "close_ema5",
+                "close_sma10", "close_ema10", "close_sma20", "close_ema20",
+            ],
+            hint="close_sma/ema = harga penutupan dibagi rata-rata (1.0 = tepat di garis MA). Return dalam bentuk desimal (0.01 = +1%).",
+        )
+        number_group(
+            "2. Momentum & Volatilitas",
+            [
+                "rsi14", "macd", "macd_signal", "bb_pctb", "stoch_k",
+                "atr14_pct", "vol10", "volume_chg",
+            ],
+            hint="macd dan macd_signal sudah dinormalisasi terhadap harga penutupan (mis. 0.003).",
+        )
+        number_group(
+            "3. Indikator Kurs USD/IDR (Lag 1 Hari)",
+            ["fx_ret_1d", "fx_ret_5d", "fx_close_sma10", "fx_vol10"],
+            hint="Menggunakan data penutupan USD/IDR satu hari bursa sebelumnya.",
+        )
 
-        st.markdown("**Kalender & kategori**")
-        c1, c2 = st.columns(2)
-        c3, c4 = st.columns(2)
+        st.markdown("#### 4. Kalender & Kategori Sinyal")
+        c1, c2, c3, c4 = st.columns(4)
         with c1:
             values["day_of_week"] = st.selectbox(
                 "day_of_week", ["0", "1", "2", "3", "4"],
-                help="0=Senin, 4=Jumat (hari observasi, bukan hari yang diprediksi).")
+                format_func=lambda x: f"{x} ({HARI_ID[int(x)]})",
+                help="Hari observasi (0=Senin s.d. 4=Jumat), bukan hari target prediksi.",
+            )
         with c2:
             values["month"] = st.selectbox("month", [str(i) for i in range(1, 13)])
         with c3:
@@ -557,7 +873,8 @@ def page_manual(model):
         with c4:
             values["macd_cross"] = st.selectbox("macd_cross", ["bullish", "bearish"])
 
-        submitted = st.form_submit_button("🔮 Prediksi arah IHSG", type="primary", use_container_width=True)
+        st.write("")
+        submitted = st.form_submit_button("🔮 Prediksi Arah IHSG", type="primary", use_container_width=True)
 
     if submitted:
         try:
@@ -566,54 +883,98 @@ def page_manual(model):
         except Exception as e:
             st.error("Prediksi gagal: " + str(e))
 
-
 def page_about():
-    hero("Tentang Model", "Cara kerja, target prediksi, dan batasan penggunaan.")
-    st.markdown(
-        """
-**Model:** Random Forest di dalam pipeline preprocessing (winsorizing, one-hot encoding).
-
-**Target:** `1 = IHSG naik`, `0 = IHSG turun` pada hari bursa berikutnya
-(penutupan besok dibanding penutupan hari ini).
-
-**Fitur (25):** return, rasio harga terhadap rata-rata bergerak (SMA/EMA), RSI (Wilder),
-MACD (dinormalisasi harga), Bollinger %B, Stochastic, ATR, volatilitas, perubahan volume,
-indikator USD/IDR (di-lag 1 hari), serta hari, bulan, zona RSI, dan persilangan MACD.
-
-**Sumber data otomatis:** Yahoo Finance (`^JKSE` dan `IDR=X`). Rumus fitur di aplikasi
-disalin persis dari notebook training agar preprocessing identik.
-
-**Catatan:** arah harian IHSG mendekati acak, sehingga akurasi model wajar hanya
-sedikit di atas tebakan. Ini proyek edukasi, bukan saran investasi.
-        """
+    hero(
+        "Dokumentasi & Metodologi",
+        "Tentang Model",
+        "Arsitektur pipeline machine learning, definisi target prediksi, serta rincian 25 fitur yang digunakan.",
     )
 
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown(
+            '<div class="sec-card">'
+            '<div class="sec-head"><h4>Arsitektur & Target</h4></div>'
+            '<p style="font-size:.9rem;line-height:1.6;margin:0;">'
+            '<b>Algoritma:</b> Random Forest dalam pipeline preprocessing '
+            '(<i>Winsorizer</i> persentil 1%–99% & <i>One-Hot Encoding</i>).<br><br>'
+            '<b>Target Klasifikasi:</b><br>'
+            '• <span class="pill up">1 = NAIK</span> Penutupan besok &gt; penutupan hari ini.<br>'
+            '• <span class="pill down">0 = TURUN</span> Penutupan besok &le; penutupan hari ini.'
+            '</p></div>',
+            unsafe_allow_html=True,
+        )
+    with c2:
+        st.markdown(
+            '<div class="sec-card">'
+            '<div class="sec-head"><h4>Sumber Data & Konsistensi</h4></div>'
+            '<p style="font-size:.9rem;line-height:1.6;margin:0;">'
+            '<b>Sumber Otomatis:</b> Yahoo Finance (<span class="mono">^JKSE</span> untuk IHSG '
+            'dan <span class="mono">IDR=X</span> untuk USD/IDR).<br><br>'
+            '<b>Paritas Fitur:</b> Fungsi <span class="mono">rsi()</span>, '
+            '<span class="mono">build_features()</span>, dan <span class="mono">Winsorizer</span> '
+            'disalin identik dari notebook training agar distribusi fitur tetap konsisten.'
+            '</p></div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("#### Ringkasan 25 Fitur Input")
+    feat_summary = pd.DataFrame([
+        ("Tren & Moving Average", 9, "ret_1d, ret_5d, ret_10d, close_sma5/10/20, close_ema5/10/20"),
+        ("Momentum & Volatilitas", 8, "rsi14 (Wilder), macd, macd_signal, bb_pctb, stoch_k, atr14_pct, vol10, volume_chg"),
+        ("Makro Kurs USD/IDR", 4, "fx_ret_1d, fx_ret_5d, fx_close_sma10, fx_vol10 (di-lag 1 hari bursa)"),
+        ("Kalender & Kategori", 4, "day_of_week (0–4), month (1–12), rsi_zone, macd_cross"),
+    ], columns=["Kelompok Fitur", "Jumlah", "Daftar Fitur"])
+    st.dataframe(feat_summary, use_container_width=True, hide_index=True)
+
+    st.markdown(
+        '<div class="disclaimer"><b>Batasan Penggunaan:</b> Pergerakan harian indeks saham '
+        'memiliki tingkat noise tinggi sehingga akurasi model umumnya hanya sedikit di atas '
+        'tebakan acak. Aplikasi ini ditujukan untuk pembelajaran dan eksplorasi kuantitatif, '
+        'bukan rekomendasi transaksi.</div>',
+        unsafe_allow_html=True,
+    )
 
 PAGES = ["📈  Prediksi Otomatis", "📄  Upload CSV", "✍️  Input Manual", "ℹ️  Tentang Model"]
 
-
 def _sync(src: str, dst: str):
     st.session_state[dst] = st.session_state[src]
-
 
 def main():
     for k in ("nav_side", "nav_top"):
         if k not in st.session_state:
             st.session_state[k] = PAGES[0]
+
+    now_jkt = datetime.now(ZoneInfo("Asia/Jakarta"))
+    is_closed = now_jkt.weekday() >= 5 or (now_jkt.hour * 60 + now_jkt.minute) >= 16 * 60 + 15
+    market_status = "Data Final" if is_closed else "Sesi Berjalan"
+
     with st.sidebar:
         st.markdown(
             '<div class="brand"><div class="logo">📈</div><div><b>IHSG Predictor</b>'
-            '<small>Arah pasar esok hari</small></div></div>',
+            '<small>Next-Day Direction</small></div></div>',
             unsafe_allow_html=True,
         )
-        st.radio("Menu", PAGES, key="nav_side", label_visibility="collapsed",
-                 on_change=_sync, args=("nav_side", "nav_top"))
+        st.radio(
+            "Menu", PAGES, key="nav_side", label_visibility="collapsed",
+            on_change=_sync, args=("nav_side", "nav_top"),
+        )
         st.divider()
+        st.markdown(
+            f'<div class="side-status">'
+            f'<div class="row"><span class="lbl">Status Model</span><span class="dot-ok">● Aktif</span></div>'
+            f'<div class="row"><span class="lbl">Waktu WIB</span><span class="val mono">{now_jkt.strftime("%H:%M")}</span></div>'
+            f'<div class="row"><span class="lbl">Status Bursa</span><span class="val">{market_status}</span></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
         st.caption("Proyek edukasi. Bukan saran investasi.")
 
     st.markdown(build_css(), unsafe_allow_html=True)
-    st.radio("Menu", PAGES, key="nav_top", horizontal=True, label_visibility="collapsed",
-             on_change=_sync, args=("nav_top", "nav_side"))
+    st.radio(
+        "Menu", PAGES, key="nav_top", horizontal=True, label_visibility="collapsed",
+        on_change=_sync, args=("nav_top", "nav_side"),
+    )
     page = st.session_state["nav_side"]
 
     if sklearn.__version__ != TRAIN_SKLEARN_VERSION:
@@ -639,11 +1000,9 @@ def main():
         page_about()
 
     st.markdown(
-        '<div class="foot">Hasil prediksi bergantung pada kualitas data, feature '
-        'engineering, dan kesesuaian preprocessing saat training.</div>',
+        '<div class="foot">IHSG Direction Predictor • Hasil bergantung pada kualitas data dan kesesuaian preprocessing.</div>',
         unsafe_allow_html=True,
     )
-
 
 if __name__ == "__main__":
     main()
