@@ -468,7 +468,7 @@ def fetch_latest_features(as_of_date_str: str):
     """
     Ambil IHSG (^JKSE) dan USD/IDR (IDR=X) sampai as_of_date_str, hitung 25 fitur
     dengan fungsi yang sama seperti notebook, dan kembalikan fitur hari bursa terakhir.
-    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_ohlcv)
+    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_close_series)
     """
     end_dt = datetime.strptime(as_of_date_str, "%Y-%m-%d") + timedelta(days=1)
     start_dt = end_dt - timedelta(days=300)   # cukup panjang agar EMA/RSI stabil
@@ -739,7 +739,7 @@ def page_auto(model):
         if note:
             st.info(note)
 
-        # Grafik bergaya Stockbit (ordinal tanpa celah libur, sumbu Y kanan, crosshair mulus)
+        # Grafik bergaya Stockbit (ordinal tanpa celah libur, satu sumbu Y di kanan)
         with st.container():
             bulan_id = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
                         "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
@@ -856,13 +856,12 @@ def page_auto(model):
                 y_min, y_max = low_p - pad, high_p + pad
 
                 spec = {
-                    "width": "container",
                     "height": 265,
                     "background": "#111A2E",
-                    "padding": {"left": 12, "right": 10, "top": 14, "bottom": 10},
+                    "padding": {"left": 14, "right": 10, "top": 14, "bottom": 10},
                     "config": base_config,
                     "layer": [
-                        # Area + garis utama
+                        # Area + garis utama (satu-satunya pemilik sumbu X & Y)
                         {
                             "mark": {
                                 "type": "area",
@@ -887,24 +886,28 @@ def page_auto(model):
                                 },
                             },
                         },
-                        # Garis putus-putus baseline (awal periode)
+                        # Garis putus-putus baseline (awal periode) tanpa sumbu Y tambahan
                         {
                             "data": {"values": [{"base": first_close}]},
                             "mark": {"type": "rule", "color": "#64748B", "strokeDash": [4, 4], "strokeWidth": 1.1},
-                            "encoding": {"y": {"field": "base", "type": "quantitative"}},
+                            "encoding": {
+                                "y": {"field": "base", "type": "quantitative", "axis": None},
+                            },
                         },
-                        # Garis putus-putus harga terakhir
+                        # Garis putus-putus harga terakhir tanpa sumbu Y tambahan
                         {
                             "data": {"values": [{"last": last_close}]},
                             "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
-                            "encoding": {"y": {"field": "last", "type": "quantitative"}},
+                            "encoding": {
+                                "y": {"field": "last", "type": "quantitative", "axis": None},
+                            },
                         },
                         # Crosshair vertikal saat hover
                         {
                             "params": [hover_sel],
                             "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
                             "encoding": {
-                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
                                 "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
                                 "tooltip": [
                                     {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
@@ -919,8 +922,8 @@ def page_auto(model):
                         {
                             "mark": {"type": "point", "filled": True, "size": 75, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
                             "encoding": {
-                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
-                                "y": {"field": "Close", "type": "quantitative"},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
+                                "y": {"field": "Close", "type": "quantitative", "axis": None},
                                 "opacity": {"condition": {"param": "hover", "empty": False, "value": 1}, "value": 0},
                             },
                         },
@@ -929,7 +932,6 @@ def page_auto(model):
             else:
                 low_p, high_p = float(chart_df["Low"].min()), float(chart_df["High"].max())
                 span = high_p - low_p
-                # Ruang bawah sedikit lebih longgar untuk sub-bar Volume agar tidak bertabrakan dengan wick
                 pad_top = max(span * 0.14, high_p * 0.004, 1.0)
                 pad_bot = max(span * 0.24, high_p * 0.007, 1.5)
                 y_min, y_max = low_p - pad_bot, high_p + pad_top
@@ -939,18 +941,17 @@ def page_auto(model):
                 color_scale = {"domain": ["Naik", "Turun"], "range": ["#10B981", "#EF4444"]}
 
                 spec = {
-                    "width": "container",
                     "height": 285,
                     "background": "#111A2E",
-                    "padding": {"left": 12, "right": 10, "top": 14, "bottom": 10},
+                    "padding": {"left": 14, "right": 10, "top": 14, "bottom": 10},
                     "resolve": {"scale": {"y": "independent"}},
                     "config": base_config,
                     "layer": [
-                        # Volume bar transparan di bagian bawah (skala Y independen)
+                        # Volume bar transparan di bagian bawah
                         {
                             "mark": {"type": "bar", "opacity": 0.24, "cornerRadiusTopLeft": 1, "cornerRadiusTopRight": 1},
                             "encoding": {
-                                "x": x_encoding,
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
                                 "y": {
                                     "field": "Volume",
                                     "type": "quantitative",
@@ -960,7 +961,7 @@ def page_auto(model):
                                 "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
                             },
                         },
-                        # Sumbu High-Low (Wick)
+                        # Sumbu High-Low (Wick) — satu-satunya pemilik sumbu X & Y
                         {
                             "mark": {"type": "rule", "strokeWidth": 1.3},
                             "encoding": {
@@ -976,7 +977,7 @@ def page_auto(model):
                                 "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
                             },
                         },
-                        # Badan Candle (Open-Close) dengan lebar otomatis responsif
+                        # Badan Candle (Open-Close)
                         {
                             "mark": {"type": "bar", "cornerRadius": 1},
                             "encoding": {
@@ -984,9 +985,15 @@ def page_auto(model):
                                     "field": "TanggalKey",
                                     "type": "ordinal",
                                     "sort": None,
+                                    "axis": None,
                                     "scale": {"paddingInner": 0.32, "paddingOuter": 0.2},
                                 },
-                                "y": {"field": "BodyBot", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}},
+                                "y": {
+                                    "field": "BodyBot",
+                                    "type": "quantitative",
+                                    "scale": {"domain": [y_min, y_max], "zero": False},
+                                    "axis": None,
+                                },
                                 "y2": {"field": "BodyTop"},
                                 "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
                             },
@@ -995,22 +1002,34 @@ def page_auto(model):
                         {
                             "mark": {"type": "line", "color": "#F59E0B", "strokeWidth": 1.5, "opacity": 0.9},
                             "encoding": {
-                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
-                                "y": {"field": "MA20", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
+                                "y": {
+                                    "field": "MA20",
+                                    "type": "quantitative",
+                                    "scale": {"domain": [y_min, y_max], "zero": False},
+                                    "axis": None,
+                                },
                             },
                         },
                         # Garis putus-putus harga terakhir
                         {
                             "data": {"values": [{"last": last_close}]},
                             "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
-                            "encoding": {"y": {"field": "last", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}}},
+                            "encoding": {
+                                "y": {
+                                    "field": "last",
+                                    "type": "quantitative",
+                                    "scale": {"domain": [y_min, y_max], "zero": False},
+                                    "axis": None,
+                                },
+                            },
                         },
                         # Crosshair hover
                         {
                             "params": [hover_sel],
                             "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
                             "encoding": {
-                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
                                 "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
                                 "tooltip": [
                                     {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
