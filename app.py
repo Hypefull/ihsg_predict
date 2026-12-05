@@ -142,70 +142,222 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-LIGHT = dict(paper="#F4F6F9", card="#FFFFFF", ink="#13243D", muted="#5E6C84", line="#DCE2EB",
-             up="#0E8A5F", upbg="#E4F5EE", upline="#A9DCC7", down="#C8363B", downbg="#FBE9EA",
-             downline="#F0B8BB", blue="#1F4E8C", bluehover="#173E71", side="#FFFFFF", hero="#13243D")
-DARK = dict(paper="#0B1220", card="#131D30", ink="#E6ECF5", muted="#93A1B8", line="#26334A",
-            up="#34D399", upbg="#0F2E27", upline="#1D5C4A", down="#F87171", downbg="#35181B",
-            downline="#6B2C31", blue="#3B82F6", bluehover="#2F6FDB", side="#0F182A", hero="#16233D")
+DARK = dict(
+    paper="#090909", card="#151515", card2="#1C1C1C", ink="#F4F4F4", muted="#A0A0A0", line="#282828",
+    up="#4ADE80", upbg="#112018", upline="#275137", down="#FB7185", downbg="#29161A",
+    downline="#562D37", accent="#22C55E", accent_hover="#4ADE80", accent_soft="#15251B",
+    side="#0B0B0B",
+)
 
 
-def build_css(dark: bool) -> str:
-    t = DARK if dark else LIGHT
-    v = ";".join(f"--{k}:{val}" for k, val in t.items())
-    return """<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-:root{%s; color-scheme:%s;}
-html, body, [class*="css"], .stApp, button, input, textarea { font-family:'Plus Jakarta Sans', system-ui, sans-serif; }
-.stApp, [data-testid="stAppViewContainer"] { background:var(--paper); }
+def build_css() -> str:
+    vars_css = ";".join(f"--{k}:{val}" for k, val in DARK.items())
+    template = """<style>
+:root { __VARS__; color-scheme: dark; }
+
+html, body, [class*="css"], .stApp, button, input, textarea {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html, body { background: #000; }
+.mono {
+  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.stApp, [data-testid="stAppViewContainer"] { background: var(--paper); }
 .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-.stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stMarkdownContainer"] { color:var(--ink); }
-.stApp .stCaption, .stApp [data-testid="stCaptionContainer"] { color:var(--muted); }
-.block-container { max-width:1080px; padding:2.2rem 1.4rem 3rem 1.4rem; }
+.stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stMarkdownContainer"] { color: var(--ink); }
+.stApp .stCaption, .stApp [data-testid="stCaptionContainer"] { color: var(--muted); }
+.block-container { max-width: 1560px; padding: 2.35rem 2rem 3rem; }
+.stApp {
+  border: 1px solid var(--line);
+  border-top-color: #27643D;
+  border-left-color: #21422D;
+}
+@media (min-width: 901px) {
+  .stApp {
+    inset: 14px !important; width: auto !important; height: auto !important;
+    border-radius: 25px; box-shadow: -2px -2px 24px rgba(34, 197, 94, .08);
+  }
+  [data-testid="stSidebar"][data-collapsed="false"] { width: 255px !important; }
+  [data-testid="stSidebarHeader"] {
+    position: absolute; top: .85rem; right: .85rem; z-index: 1; width: auto;
+  }
+  [data-testid="stSidebarHeader"] [data-testid="stLogoSpacer"] { display: none; }
+}
 
-/* header: keep sidebar toggle visible, hide only Streamlit's own menu/deploy */
-header[data-testid="stHeader"] { background:transparent; }
+/* Header & sidebar toggle */
+header[data-testid="stHeader"] { background: transparent; }
 [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
 [data-testid="stStatusWidget"], #MainMenu, footer { display: none !important; }
 [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button,
 [data-testid="collapsedControl"] button, [data-testid="stSidebarCollapseButton"] button {
-  background:var(--blue) !important; color:#fff !important; border:2px solid var(--blue) !important;
-  border-radius:12px !important; min-width:48px; min-height:48px; opacity:1 !important; visibility:visible !important;
-  box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  background: var(--card) !important; color: var(--ink) !important; border: 1px solid var(--line) !important;
+  border-radius: 9px !important; min-width: 36px; min-height: 36px; opacity: 1 !important;
+  visibility: visible !important;
+}
 [data-testid="stExpandSidebarButton"] *, [data-testid="stSidebarCollapsedControl"] button *,
 [data-testid="collapsedControl"] button *, [data-testid="stSidebarCollapseButton"] button * {
   color: #fff !important; fill: #fff !important; stroke: #fff !important; opacity: 1 !important;
 }
 
-/* sidebar */
-[data-testid="stSidebar"] { background:var(--side); border-right:1px solid var(--line); }
-[data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] { padding-top:1.2rem; }
-.brand { display:flex; gap:.7rem; align-items:center; margin:.2rem 0 1.2rem 0; }
-.brand .logo { width:40px; height:40px; border-radius:12px; background:var(--blue); color:#fff;
-  display:flex; align-items:center; justify-content:center; font-size:1.2rem; }
-.brand b { font-size:1.05rem; font-weight:800; color:var(--ink); display:block; line-height:1.2; }
-.brand small { color:var(--muted); font-size:.78rem; }
-[data-testid="stSidebar"] [role="radiogroup"] { gap:.3rem; }
-[data-testid="stSidebar"] [role="radiogroup"] label { padding:.65rem .8rem; border-radius:12px; width:100%%;
-  border:1px solid transparent; cursor:pointer; }
-[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display:none; }
-[data-testid="stSidebar"] [role="radiogroup"] label:hover { background:var(--paper); }
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background:var(--blue); }
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#fff !important; }
-[data-testid="stSidebar"] [role="radiogroup"] label p { font-weight:600; font-size:.95rem; }
+/* Sidebar */
+[data-testid="stSidebar"] { background: var(--side); border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] { padding-top: 1.2rem; }
+.brand { display: flex; gap: .72rem; align-items: center; padding: .12rem 1.8rem .85rem 0; }
+.brand .logo {
+  width: 36px; height: 36px; border-radius: 9px; background: var(--card);
+  border: 1px solid var(--line); color: var(--ink); display: grid; place-items: center;
+  font-size: .85rem; font-weight: 750; flex-shrink: 0;
+}
+.brand b { font-size: .9rem; font-weight: 700; color: var(--ink); display: block; line-height: 1.2; }
+.brand small { color: var(--muted); font-size: .78rem; }
 
-/* hero */
-.hero { background:var(--hero); border-radius:20px; padding:1.8rem 2rem; margin-bottom:1.4rem; }
-.hero h1 { font-size:2rem; font-weight:800; letter-spacing:-.02em; margin:0 0 .35rem 0; padding:0; color:#fff !important; }
-.hero p { margin:0; color:#B8C4D8 !important; max-width:52ch; line-height:1.55; font-size:.97rem; }
+[data-testid="stSidebar"] [data-testid="stRadio"],
+[data-testid="stSidebar"] .st-key-nav_side,
+[data-testid="stSidebar"] [role="radiogroup"],
+[data-testid="stSidebar"] [role="radiogroup"] > div { width: 100% !important; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .26rem; align-items: stretch; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  padding: .57rem .66rem; border-radius: 8px; width: 100%;
+  border: 1px solid transparent; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: var(--card); border-color: var(--line); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background: var(--card2); border-color: var(--line); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:focus-visible) { outline: 2px solid var(--up); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked)::after {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--up); margin-left: auto;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label p { font-weight: 550; font-size: .87rem; }
+.sidebar-section { font-size: .8rem; font-weight: 650; margin: .25rem 0 0; }
+.market-state-dot { width: .44rem; height: .44rem; border-radius: 50%; background: var(--up); display: inline-block; }
 
-/* cards & widgets */
-div[data-testid="stMetric"] { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1.1rem; }
-div[data-testid="stMetricLabel"] p { color:var(--muted) !important; font-weight:600; font-size:.85rem; }
-div[data-testid="stMetricValue"] { font-weight:800; letter-spacing:-.01em; }
+.side-status {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: .75rem .85rem; margin-bottom: .85rem; font-size: .8rem;
+}
+.side-status .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: .35rem; }
+.side-status .row:last-child { margin-bottom: 0; }
+.side-status .lbl { color: var(--muted); }
+.side-status .val { font-weight: 700; color: var(--ink); }
+
+/* Page header */
+.hero {
+  display: flex; gap: .9rem; align-items: center;
+  border-bottom: 1px solid var(--line); padding: 0 0 1.25rem; margin-bottom: .65rem;
+}
+.hero-icon {
+  display: grid; place-items: center; flex: 0 0 44px; height: 44px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+}
+.hero h1 {
+  font-size: 1.57rem; font-weight: 690; letter-spacing: -.035em;
+  margin: 0 0 .24rem; padding: 0; color: var(--ink) !important;
+}
+.hero p { margin: 0; color: var(--muted) !important; line-height: 1.5; font-size: .82rem; }
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .hero) {
+  align-items: center; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line); margin-bottom: .55rem;
+}
+[data-testid="stHorizontalBlock"] .hero { padding-bottom: 0; border-bottom: 0; margin-bottom: 0; }
+[data-testid="stHorizontalBlock"]:has(.hero) .stButton { display: flex; justify-content: flex-end; }
+
+/* Market context and overview */
+.market-strip {
+  border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: .45rem 0 1.25rem;
+  background: var(--card);
+}
+.market-strip h2 { margin: 0; padding: .75rem 1rem; color: var(--muted); font-size: .83rem; }
+.market-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.market-quote {
+  display: flex; align-items: center; gap: .7rem; justify-content: space-between;
+  padding: .78rem 1rem; border-top: 1px solid var(--line); background: #101010;
+}
+.market-quote + .market-quote { border-left: 1px solid var(--line); }
+.market-quote strong, .market-quote small { display: block; }
+.market-quote strong { font-size: .88rem; }
+.market-quote small { color: var(--muted); font-size: .75rem; margin-top: .15rem; }
+.market-quote .mono { font-size: .82rem; text-align: right; }
+.overview-heading { margin: .2rem 0 .75rem; padding: 0; font-size: 1.6rem; letter-spacing: -.035em; }
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem; margin: 0 0 .8rem;
+}
+.kpi-card {
+  isolation: isolate; position: relative; overflow: hidden; min-height: 133px;
+  background: linear-gradient(170deg, #171717, #111); border: 1px solid var(--line); border-radius: 16px;
+  padding: .95rem 1.1rem; transition: border-color .15s ease;
+}
+.kpi-card:hover { border-color: #3F3F3F; }
+.kpi-spark {
+  position: absolute; z-index: -1; inset: 14% 0 auto auto; width: 57%; height: 76%;
+  mask-image: linear-gradient(90deg, transparent, #000 50%);
+}
+.kpi-grid .kpi-title {
+  font-weight: 680; font-size: .94rem; color: var(--ink) !important; margin: 0;
+}
+.kpi-grid .kpi-description { font-size: .76rem; color: var(--muted) !important; margin: .14rem 0 .8rem; }
+.kpi-grid .kpi-val {
+  font-size: 1.54rem; font-weight: 730; letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+  color: var(--ink) !important; margin: 0 0 .27rem; line-height: 1.2;
+}
+.kpi-grid .kpi-sub { font-size: .8rem; color: var(--muted) !important; margin: 0; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; padding: .15rem .5rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 700; border: 1px solid transparent;
+}
+.pill.up { background: var(--upbg); color: var(--up) !important; border-color: var(--upline); }
+.pill.down { background: var(--downbg); color: var(--down) !important; border-color: var(--downline); }
+.pill.neu { background: var(--card2); color: var(--muted) !important; border-color: var(--line); }
+
+/* Section Card */
+.sec-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 1.15rem 1.25rem; margin-bottom: 1rem;
+}
+.sec-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: .65rem; flex-wrap: wrap; gap: .5rem;
+}
+.sec-head h4 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--ink) !important; }
+.sec-head span { font-size: .8rem; color: var(--muted) !important; }
+
+/* Feature Category Grid inside Expander */
+.feat-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem; margin-top: .4rem;
+}
+.feat-box {
+  background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+  padding: .85rem 1rem;
+}
+.feat-box h5 {
+  margin: 0 0 .55rem 0; font-size: .84rem; font-weight: 700; color: var(--up) !important;
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.feat-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: .28rem 0; border-bottom: 1px dashed var(--line); font-size: .84rem;
+}
+.feat-row:last-child { border-bottom: none; }
+.feat-name { color: var(--muted); font-weight: 500; }
+.feat-val { color: var(--ink); font-weight: 700; }
+
+/* Native Streamlit Widgets */
+div[data-testid="stMetric"] {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1.1rem;
+}
+div[data-testid="stMetricLabel"] p { color: var(--muted) !important; font-weight: 600; font-size: .84rem; }
+div[data-testid="stMetricValue"] { font-weight: 800; letter-spacing: -.01em; }
 div[data-testid="stForm"], div[data-testid="stExpander"], [data-testid="stFileUploaderDropzone"] {
-  background:var(--card); border:1px solid var(--line); border-radius:14px; }
-div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary { background:transparent; }
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+}
+div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary { background: transparent; }
+[data-testid="stDateInputField"] { background: var(--card2) !important; border-color: var(--line) !important; }
+[data-testid="stDateInputField"] [role="spinbutton"],
+[data-testid="stDateInputField"] button { color: var(--ink) !important; }
+[data-testid="stDateInputField"] [role="spinbutton"]:focus { background: var(--accent_soft); }
 div[data-baseweb="input"], div[data-baseweb="base-input"], div[data-baseweb="select"] > div, div[data-baseweb="input"] input {
   background: var(--paper) !important; color: var(--ink) !important; border-color: var(--line) !important;
 }
@@ -220,49 +372,150 @@ button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputSt
 
 /* Buttons */
 .stButton > button, .stDownloadButton > button, div[data-testid="stFormSubmitButton"] > button {
-  border-radius:12px; font-weight:700; padding:.7rem 1.1rem; min-height:48px;
-  border:2px solid var(--blue); background:var(--card); color:var(--blue); }
-.stButton > button p, .stDownloadButton > button p { color:var(--blue) !important; font-weight:700; }
-.stButton > button:hover, .stDownloadButton > button:hover { background:var(--blue); }
-.stButton > button:hover p, .stDownloadButton > button:hover p { color:#fff !important; }
-.stButton > button[kind="primary"], div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
-  background:var(--blue); border-color:var(--blue); color:#fff; box-shadow:0 3px 10px rgba(0,0,0,.2); }
-.stButton > button[kind="primary"] p, div[data-testid="stFormSubmitButton"] > button[kind="primary"] p { color:#fff !important; }
-.stButton > button[kind="primary"]:hover { background:var(--bluehover); border-color:var(--bluehover); }
-.stButton > button:focus-visible { outline:3px solid #8DB4EA; outline-offset:2px; }
+  border-radius: 8px; font-weight: 650; padding: .48rem .82rem; min-height: 38px;
+  border: 1px solid var(--line); background: var(--card2); color: var(--ink);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover { background: #252525; border-color: #494949; }
+.stButton > button:is([kind="primary"], [data-testid="stBaseButton-primary"]),
+[data-testid="stFormSubmitButton"] > button:is([kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"]) {
+  background: var(--accent); border-color: var(--accent); color: #070F09;
+}
+.stButton > button:is([kind="primary"], [data-testid="stBaseButton-primary"]) p,
+[data-testid="stFormSubmitButton"] > button:is([kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"]) p {
+  color: #070F09 !important;
+}
+.stButton > button:is([kind="primary"], [data-testid="stBaseButton-primary"]):hover { background: var(--accent_hover); }
+.stButton > button:focus-visible, .stDownloadButton > button:focus-visible,
+[data-testid="stFormSubmitButton"] > button:focus-visible { outline: 2px solid var(--up); outline-offset: 3px; }
 
-/* top menu (shown on phone/tablet so the menu is always visible) */
-.st-key-nav_top { display:none; }
-.st-key-nav_top [role="radiogroup"] { display:flex; flex-wrap:wrap; gap:.5rem; }
-.st-key-nav_top [role="radiogroup"] label { flex:1 1 45%%; justify-content:center; padding:.7rem .6rem; border-radius:12px;
-  border:2px solid var(--line); background:var(--card); cursor:pointer; }
-.st-key-nav_top [role="radiogroup"] label > div:first-child { display:none; }
-.st-key-nav_top [role="radiogroup"] label:has(input:checked) { background:var(--blue); border-color:var(--blue); }
-.st-key-nav_top [role="radiogroup"] label:has(input:checked) p { color:#fff !important; }
-.st-key-nav_top [role="radiogroup"] label p { font-weight:700; font-size:.88rem; text-align:center; }
-h4 { font-weight:700; letter-spacing:-.01em; }
+/* Top menu for mobile/tablet */
+.st-key-nav_top { display: none; }
+.st-key-nav_top [data-testid="stRadio"] { width: 100%; }
+.st-key-nav_top [role="radiogroup"] {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem;
+}
+.st-key-nav_top [role="radiogroup"] label {
+  width: 100%; justify-content: center; padding: .55rem .6rem; border-radius: 9px;
+  border: 1.5px solid var(--line); background: var(--card); cursor: pointer;
+}
+.st-key-nav_top [role="radiogroup"] label > div:first-child { display: none; }
+.st-key-nav_top [role="radiogroup"] label:has(input:checked) { background: var(--accent_soft); border-color: var(--upline); }
+.st-key-nav_top [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+.st-key-nav_top [role="radiogroup"] label p { font-weight: 700; font-size: .88rem; text-align: center; }
 
-/* verdict */
-.verdict { border-radius:18px; padding:1.6rem 1.8rem; margin:1rem 0 1.2rem 0; border:1px solid; }
-.verdict.up { background:var(--upbg); border-color:var(--upline); }
-.verdict.down { background:var(--downbg); border-color:var(--downline); }
-.verdict .small { font-size:.9rem; font-weight:600; color:var(--muted) !important; margin:0 0 .2rem 0; }
-.verdict .big { font-size:2.6rem; font-weight:800; letter-spacing:-.03em; line-height:1.1; margin:0; }
-.verdict.up .big { color:var(--up) !important; } .verdict.down .big { color:var(--down) !important; }
-.verdict .sub { margin:.5rem 0 0 0; font-size:.95rem; }
-.probbar { display:flex; height:14px; border-radius:999px; overflow:hidden; background:var(--line); margin:1.1rem 0 .5rem 0; }
-.probbar .u { background:var(--up); } .probbar .d { background:var(--down); }
-.problegend { display:flex; justify-content:space-between; font-weight:700; font-size:.95rem; }
-.problegend .u { color:var(--up); } .problegend .d { color:var(--down); }
-.disclaimer { color:var(--muted) !important; font-size:.85rem; line-height:1.5; border-left:3px solid var(--line); padding-left:.8rem; margin-top:1rem; }
-.foot { color:var(--muted) !important; font-size:.82rem; text-align:center; margin-top:1.5rem; }
+/* Chart controls */
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] { flex-wrap: wrap; gap: .4rem; }
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label {
+  min-height: 2.25rem; padding: .35rem .65rem; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--card); cursor: pointer;
+}
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label:hover { border-color: var(--accent); }
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label:has(input:focus-visible) {
+  outline: 2px solid var(--up); outline-offset: 2px;
+}
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label > div:first-child { display: none; }
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label:has(input:checked) {
+  background: var(--accent_soft); border-color: var(--upline);
+}
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode) [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+.st-key-ihsg_chart_range [role="radiogroup"] > div:has(label) {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: .1rem; min-width: 4.4rem; min-height: 3.15rem;
+  padding: .3rem .5rem; border: 1px solid transparent; border-radius: 8px; text-align: center;
+}
+.st-key-ihsg_chart_range [role="radiogroup"] > div:has(label:hover) { border-color: var(--line); }
+.st-key-ihsg_chart_range [role="radiogroup"] > div:has(input:checked) {
+  background: var(--accent_soft); border-color: var(--upline);
+}
+.st-key-ihsg_chart_range [role="radiogroup"] > div:has(input:focus-visible) {
+  outline: 2px solid var(--up); outline-offset: 2px;
+}
+.st-key-ihsg_chart_range [role="radiogroup"] label,
+.st-key-ihsg_chart_range [role="radiogroup"] label:has(input:checked),
+.st-key-ihsg_chart_range [role="radiogroup"] label:has(input:focus-visible) {
+  min-height: 0; padding: 0; border: 0; background: transparent; outline: none;
+}
+.st-key-ihsg_chart_range [role="radiogroup"] label::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+:is(.st-key-ihsg_chart_range, .st-key-ihsg_chart_mode, .st-key-nav_side, .st-key-nav_top)
+label > div:has(> [data-testid="stMarkdownContainer"]) > div:not([data-testid="stMarkdownContainer"]) {
+  display: none;
+}
+.st-key-ihsg_chart_range [data-testid="stRadioCaption"] { margin: 0; padding: 0; }
+.st-key-ihsg_chart_range [role="radiogroup"] p { margin: 0; white-space: nowrap; }
+.st-key-ihsg_chart_range [data-testid="stCaptionContainer"] p {
+  font-size: .76rem; line-height: 1.25; font-variant-numeric: tabular-nums;
+}
 
-@media (max-width:900px){ .block-container{ padding:3.4rem 1rem 2.5rem 1rem; } .st-key-nav_top{ display:block; margin-bottom:1rem; } }
-@media (max-width:640px){
-  .block-container{ padding:3.4rem .8rem 2rem .8rem; }
-  .hero{ padding:1.3rem 1.2rem; border-radius:16px; } .hero h1{ font-size:1.5rem; }
-  .verdict{ padding:1.2rem 1.2rem; } .verdict .big{ font-size:2rem; }
-  div[data-testid="stMetricValue"]{ font-size:1.4rem; }
+/* Vega attaches the tooltip to the body and can leave it visible after a rerun. */
+body:not(:has(.vega-embed:hover)) #vg-tooltip-element { display: none !important; }
+
+/* Chart and prediction panels */
+[data-testid="stHorizontalBlock"]:has(.market-panel-title) {
+  gap: .9rem; align-items: start; flex-wrap: nowrap;
+}
+[data-testid="stHorizontalBlock"]:has(.market-panel-title) > [data-testid="stColumn"] {
+  min-width: 0;
+}
+[data-testid="stVerticalBlock"][height]:has(> [data-testid="stElementContainer"] .market-panel-title),
+[data-testid="stVerticalBlockBorderWrapper"]:has(.market-panel-title) {
+  border-color: var(--line);
+}
+.market-panel-title h2 { margin: 0; padding: 0; font-size: 1.05rem; font-weight: 690; }
+.market-panel-title p { margin: .3rem 0 0; font-size: .81rem; color: var(--muted) !important; }
+.forecast-models { margin: .12rem 0; padding: 0; }
+.forecast-models h3 { margin: 0 0 .3rem; padding: 0; color: var(--muted); font-size: .76rem; font-weight: 600; }
+.forecast-model-row {
+  display: flex; justify-content: space-between; gap: .5rem;
+  border-top: 1px solid var(--line); padding: .48rem 0; font-size: .84rem;
+}
+.forecast-model-row span:last-child { color: var(--up); font-variant-numeric: tabular-nums; }
+.prediction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; margin: 0 0 1rem; }
+.prediction-card { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.prediction-card-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem; }
+.prediction-card .prediction-name { margin: 0; padding: 0; font-size: .98rem; font-weight: 680; }
+.prediction-card .prediction-direction { margin: .42rem 0 0; font-size: 1.15rem; font-weight: 750; }
+.prediction-direction.up { color: var(--up) !important; }
+.prediction-direction.down { color: var(--down) !important; }
+.prediction-validation, .prediction-metric { font-size: .8rem; color: var(--muted) !important; }
+
+/* Prediction probabilities */
+.probbar {
+  display: flex; height: 7px; border-radius: 999px; overflow: hidden;
+  background: var(--line); margin: .65rem 0 .42rem; gap: 2px;
+}
+.probbar .u { background: var(--up); border-radius: 999px 0 0 999px; }
+.probbar .d { background: var(--down); border-radius: 0 999px 999px 0; }
+.problegend { display: flex; justify-content: space-between; font-weight: 650; font-size: .77rem; margin-bottom: .5rem; }
+.problegend .u { color: var(--up); }
+.problegend .d { color: var(--down); }
+
+.disclaimer {
+  color: var(--muted) !important; font-size: .84rem; line-height: 1.55;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: .85rem 1rem; margin-top: .9rem;
+}
+.foot { color: var(--muted) !important; font-size: .82rem; text-align: center; margin-top: 1.8rem; }
+
+@media (max-width: 960px) {
+  .feat-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 1160px) {
+  [data-testid="stHorizontalBlock"]:has(.market-panel-title) { flex-direction: column; }
+  [data-testid="stHorizontalBlock"]:has(.market-panel-title) > [data-testid="stColumn"] { width: 100% !important; flex: auto !important; }
+}
+@media (max-width: 900px) {
+  .block-container { padding: 3.4rem 1rem 2.5rem 1rem; }
+  .st-key-nav_top { display: block; margin-bottom: 1rem; }
+}
+@media (max-width: 640px) {
+  .block-container { padding: 3.4rem .85rem 2rem .85rem; }
+  .market-rows, .kpi-grid, .prediction-grid { grid-template-columns: 1fr; }
+  .prediction-card { padding: .8rem; }
+  .market-quote + .market-quote { border-left: 0; }
+  .hero h1 { font-size: 1.48rem; }
+  [data-testid="stHorizontalBlock"]:has(.hero) .stButton > button { width: 100%; }
 }
 </style>"""
     return template.replace("__VARS__", vars_css)
@@ -352,7 +605,7 @@ def fetch_latest_features(as_of_date_str: str):
     """
     Ambil IHSG (^JKSE) dan USD/IDR (IDR=X) sampai as_of_date_str, hitung 25 fitur
     dengan fungsi yang sama seperti notebook, dan kembalikan fitur hari bursa terakhir.
-    Return: (features, obs_date_str, ihsg_close, fx_close, catatan)
+    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, tren)
     """
     end_dt = datetime.strptime(as_of_date_str, "%Y-%m-%d") + timedelta(days=1)
     start_dt = end_dt - timedelta(days=300)   # cukup panjang agar EMA/RSI stabil
@@ -396,8 +649,20 @@ def fetch_latest_features(as_of_date_str: str):
 
     features = {c: (float(last[c]) if c in NUMERIC_FEATURES else str(last[c])) for c in FEATURE_COLUMNS}
     obs_date = pd.Timestamp(df.index[-1])
-    return (features, obs_date.strftime("%Y-%m-%d"),
-            float(df["ihsg_Close"].iloc[-1]), float(fx_close.iloc[-1]), " ".join(notes))
+    trends = {
+        "ihsg": df["ihsg_Close"].tail(24).tolist(),
+        "fx": df["fx_Close"].tail(24).tolist(),
+        "rsi": X_all["rsi14"].tail(24).tolist(),
+        "macd": X_all["macd"].tail(24).tolist(),
+    }
+    return (
+        features,
+        obs_date.strftime("%Y-%m-%d"),
+        float(df["ihsg_Close"].iloc[-1]),
+        float(df["fx_Close"].iloc[-1]),
+        " ".join(notes),
+        trends,
+    )
 
 
 # --------------------------------------------------------------------------
@@ -454,40 +719,70 @@ def prediction_label(value):
         return str(value)
 
 
-def _confidence_label(p_up: float) -> str:
-    margin = abs(p_up - 0.5)
-    if margin < 0.04:
-        return "Keyakinan Sangat Rendah (Mendekati Netral)"
-    if margin < 0.10:
-        return "Keyakinan Moderat"
-    return "Keyakinan Tinggi"
-
-
 def _predict_model(model, X: pd.DataFrame, threshold=None):
     p_up = p_down = None
     if hasattr(model, "predict_proba"):
         probs = model.predict_proba(X)
         classes = list(model.classes_)
-        p_up = float(probs[classes.index(1)]) if 1 in classes else None
-        p_down = float(probs[classes.index(0)]) if 0 in classes else None
+        p_up = probs[:, classes.index(1)] if 1 in classes else None
+        p_down = probs[:, classes.index(0)] if 0 in classes else None
+    if threshold is not None and p_up is not None:
+        predictions = (p_up >= threshold).astype(int)
+    else:
+        predictions = model.predict(X)
+    return [prediction_label(value) for value in predictions], p_up, p_down
 
-    sub = (
-        f"Berdasarkan data penutupan <b>{obs_label}</b> untuk hari bursa berikutnya."
-        if obs_label else "Berdasarkan fitur yang Anda masukkan."
-    )
-    bar = ""
-    if p_up is not None and p_down is not None:
-        bar = (
-            f'<div class="probbar"><div class="u" style="width:{p_up*100:.1f}%"></div>'
-            f'<div class="d" style="width:{p_down*100:.1f}%"></div></div>'
-            f'<div class="problegend"><span class="u">Naik {p_up:.1%}</span>'
-            f'<span class="d">Turun {p_down:.1%}</span></div>'
+def render_prediction_result(bundle, X: pd.DataFrame, obs_label: Optional[str] = None):
+    st.subheader("Prediksi Arah IHSG")
+    if obs_label:
+        st.caption(f"Hari bursa berikutnya setelah penutupan {obs_label}.")
+
+    cards = []
+    for name, model in bundle["models"].items():
+        metrics = bundle["metrics"].get(name, {})
+        labels, p_up, p_down = _predict_model(model, X, metrics.get("threshold"))
+        label = labels[0]
+        icon = "↑" if label == "NAIK" else "↓"
+        direction = "up" if label == "NAIK" else "down"
+
+        probabilities = ""
+        if p_up is not None and p_down is not None:
+            up, down = p_up[0], p_down[0]
+            probabilities = (
+                f'<div class="probbar" aria-hidden="true"><div class="u" style="width:{up:.1%}"></div>'
+                f'<div class="d" style="width:{down:.1%}"></div></div>'
+                f'<div class="problegend"><span class="u mono">Naik {up:.1%}</span>'
+                f'<span class="d mono">Turun {down:.1%}</span></div>'
+            )
+        validation = ""
+        if "accuracy" in metrics:
+            validation = (
+                '<div class="prediction-validation">Akurasi data uji '
+                f'<span class="prediction-metric mono">{metrics["accuracy"]:.1%}</span></div>'
+            )
+        if "threshold" in metrics:
+            validation += (
+                '<div class="prediction-validation">Ambang naik '
+                f'<span class="prediction-metric mono">{metrics["threshold"]:.1%}</span></div>'
+            )
+
+        cards.append(
+            f'<article class="prediction-card">'
+            f'<div class="prediction-card-top"><h3 class="prediction-name">{escape(name)}</h3></div>'
+            f'<p class="prediction-direction {direction}"><span aria-hidden="true">{icon}</span> {label}</p>'
+            f'{probabilities}{validation}</article>'
         )
+    st.markdown(f'<div class="prediction-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+
+def hero(title: str, text: str):
     st.markdown(
-        f'''<div class="verdict {cls}">
-        <p class="small">Prediksi arah IHSG</p>
-        <p class="big">{arrow} {label}</p>
-        <p class="sub">{sub}</p>{bar}</div>''',
+        '<header class="hero"><div class="hero-icon" aria-hidden="true">'
+        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65">'
+        '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/>'
+        '<rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="18" width="7" height="3" rx="1"/>'
+        '</svg></div>'
+        f'<div><h1>{title}</h1><p>{text}</p></div></header>',
         unsafe_allow_html=True,
     )
 
@@ -535,358 +830,341 @@ def _market_overview(values, observation, ihsg_close, fx_close, trends):
         for key, name, description, value, status, detail in entries
     )
     st.markdown(
-        '<div class="disclaimer">Ini keluaran model machine learning, bukan saran '
-        'investasi atau jaminan pergerakan IHSG. Arah harian IHSG sangat sulit ditebak; '
-        'probabilitas yang mendekati 50% berarti model hampir tidak yakin.</div>',
+        '<section class="market-strip" aria-label="Konteks pasar"><h2>Konteks pasar</h2>'
+        '<div class="market-rows"><div class="market-quote"><div><strong>IDX Composite</strong>'
+        '<small>Bursa Efek Indonesia</small></div><span class="pill neu">^JKSE</span></div>'
+        '<div class="market-quote"><div><strong>Observasi terakhir</strong><small>Yahoo Finance</small></div>'
+        f'<div class="mono">{observation}<small>{day_name}</small></div></div></div></section>'
+        f'<h2 class="overview-heading">Ringkasan pasar</h2><div class="kpi-grid">{cards}</div>',
         unsafe_allow_html=True,
     )
 
 
-def hero(title: str, text: str):
-    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{text}</p></div>', unsafe_allow_html=True)
+def _render_feature_cards(vals: dict):
+    groups = [
+        ("Return & Moving Average", [
+            ("ret_1d", f"{vals['ret_1d']*100:+.2f}%"),
+            ("ret_5d", f"{vals['ret_5d']*100:+.2f}%"),
+            ("ret_10d", f"{vals['ret_10d']*100:+.2f}%"),
+            ("close_sma5 / ema5", f"{vals['close_sma5']:.4f} / {vals['close_ema5']:.4f}"),
+            ("close_sma10 / ema10", f"{vals['close_sma10']:.4f} / {vals['close_ema10']:.4f}"),
+            ("close_sma20 / ema20", f"{vals['close_sma20']:.4f} / {vals['close_ema20']:.4f}"),
+        ]),
+        ("Momentum & Volatilitas", [
+            ("rsi14", f"{vals['rsi14']:.2f}"),
+            ("macd / signal", f"{vals['macd']:+.5f} / {vals['macd_signal']:+.5f}"),
+            ("bb_pctb", f"{vals['bb_pctb']:.4f}"),
+            ("stoch_k", f"{vals['stoch_k']:.2f}"),
+            ("atr14_pct", f"{vals['atr14_pct']*100:.2f}%"),
+            ("vol10 / volume_chg", f"{vals['vol10']*100:.2f}% / {vals['volume_chg']*100:+.1f}%"),
+        ]),
+        ("Kurs USD/IDR (Lag 1 Hari)", [
+            ("fx_ret_1d", f"{vals['fx_ret_1d']*100:+.2f}%"),
+            ("fx_ret_5d", f"{vals['fx_ret_5d']*100:+.2f}%"),
+            ("fx_close_sma10", f"{vals['fx_close_sma10']:.4f}"),
+            ("fx_vol10", f"{vals['fx_vol10']*100:.2f}%"),
+        ]),
+        ("Kalender & Sinyal Kategorikal", [
+            ("day_of_week", f"{vals['day_of_week']} ({HARI_ID[int(vals['day_of_week'])]})"),
+            ("month", f"Bulan ke-{vals['month']}"),
+            ("rsi_zone", vals["rsi_zone"].upper()),
+            ("macd_cross", vals["macd_cross"].upper()),
+        ]),
+    ]
+    cards_html = []
+    for title, rows in groups:
+        row_items = "".join(
+            f'<div class="feat-row"><span class="feat-name">{k}</span>'
+            f'<span class="feat-val mono">{v}</span></div>'
+            for k, v in rows
+        )
+        cards_html.append(f'<div class="feat-box"><h5>{title}</h5>{row_items}</div>')
+    st.markdown(f'<div class="feat-grid">{"".join(cards_html)}</div>', unsafe_allow_html=True)
+
+
+def _ihsg_chart_spec(prices, chart_mode, intraday, accent):
+    x_field = {"field": "Waktu", "type": "ordinal", "sort": None}
+    tick_count = min(6, len(prices))
+    tick_indices = np.linspace(0, len(prices) - 1, tick_count, dtype=int)
+    x = {
+        **x_field,
+        "axis": {
+            "title": "Waktu (WIB)" if intraday else "Tanggal",
+            "values": prices["Waktu"].iloc[tick_indices].tolist(),
+            "labelAngle": 0, "labelOverlap": "greedy", "grid": False,
+        },
+    }
+    low = float(prices["Low" if chart_mode == "Candle" else "Close"].min())
+    high = float(prices["High" if chart_mode == "Candle" else "Close"].max())
+    margin = max((high - low) * 0.13, 0.5)
+    price_min, price_max = low - margin, high + margin
+    price_axis = {
+        "title": "IHSG (poin)", "orient": "right", "tickCount": 5,
+        "format": ",.1f" if high - low < 10 else ",.0f", "grid": True,
+    }
+
+    def y(field):
+        return {
+            "field": field, "type": "quantitative",
+            "scale": {"domain": [price_min, price_max], "zero": False, "nice": False},
+            "axis": price_axis,
+        }
+
+    def price_rule(value, color):
+        return {
+            "data": {"values": [{"Harga": float(value)}]},
+            "mark": {"type": "rule", "color": color, "strokeDash": [4, 4], "opacity": 0.75},
+            "encoding": {"y": y("Harga")},
+        }
+
+    close = prices["Close"]
+    candle_color = {
+        "field": "Arah", "type": "nominal", "legend": None,
+        "scale": {"domain": ["Naik", "Turun"], "range": [DARK["accent"], DARK["down"]]},
+    }
+    if chart_mode == "Area":
+        price_layers = [{
+            "mark": {
+                "type": "area", "clip": True,
+                "line": {"color": accent, "strokeWidth": 2},
+                "color": {
+                    "gradient": "linear", "x1": 0, "x2": 0, "y1": 1, "y2": 0,
+                    "stops": [{"offset": 0, "color": f"{accent}05"},
+                              {"offset": 1, "color": f"{accent}42"}],
+                },
+            },
+            "encoding": {"x": x, "y": y("Close"), "y2": {"datum": price_min}},
+        }, price_rule(close.iloc[0], "#64748B")]
+    else:
+        price_layers = [
+            {
+                "mark": {"type": "rule", "strokeWidth": 1.2},
+                "encoding": {"x": x, "y": y("Low"), "y2": {"field": "High"}, "color": candle_color},
+            },
+            {
+                "mark": {"type": "bar"},
+                "encoding": {"x": x, "y": y("BodyBot"), "y2": {"field": "BodyTop"}, "color": candle_color},
+            },
+            {
+                "mark": {"type": "line", "color": "#F59E0B", "strokeWidth": 1.5},
+                "encoding": {"x": x, "y": y("MA20")},
+            },
+        ]
+
+    tooltip = [{"field": "Waktu", "type": "ordinal", "title": "Waktu (WIB)" if intraday else "Tanggal"}]
+    tooltip.extend(
+        {"field": field, "type": "quantitative", "format": number_format}
+        for field, number_format in [
+            ("Open", ",.2f"), ("High", ",.2f"), ("Low", ",.2f"),
+            ("Close", ",.2f"), ("MA20", ",.2f"), ("Volume", ",.0f"),
+        ]
+    )
+    hover = {"param": "hover", "empty": False}
+    price_layers.extend([
+        price_rule(close.iloc[-1], accent),
+        {
+            "params": [{
+                "name": "hover",
+                "select": {"type": "point", "encodings": ["x"], "nearest": True, "on": "mouseover", "clear": "mouseout"},
+            }],
+            "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3]},
+            "encoding": {"x": x, "opacity": {"condition": {**hover, "value": 0.85}, "value": 0}, "tooltip": tooltip},
+        },
+        {
+            "mark": {"type": "point", "filled": True, "size": 45, "color": accent, "stroke": "#E2E8F0"},
+            "encoding": {
+                "x": x, "y": y("Close"),
+                "opacity": {"condition": {**hover, "value": 1}, "value": 1 if len(prices) == 1 else 0},
+            },
+        },
+    ])
+    spec = {
+        "height": 240,
+        "autosize": {"type": "fit-x", "contains": "padding"},
+        "background": DARK["card"],
+        "padding": {"left": 8, "right": 10, "top": 8, "bottom": 8},
+        "config": {
+            "view": {"stroke": DARK["line"]},
+            "axis": {
+                "gridColor": "#242424", "domainColor": "#606060", "tickColor": "#606060",
+                "labelColor": DARK["muted"], "titleColor": DARK["muted"], "labelFontSize": 11,
+                "titleFontSize": 11, "titlePadding": 8,
+            },
+        },
+        "layer": price_layers,
+    }
+    if chart_mode == "Candle":
+        volume = {
+            "mark": {"type": "bar", "opacity": 0.24},
+            "encoding": {
+                "x": x,
+                "y": {
+                    "field": "Volume", "type": "quantitative",
+                    "scale": {"domain": [0, max(float(prices["Volume"].max()) * 5, 1)]}, "axis": None,
+                },
+                "color": candle_color,
+            },
+        }
+        spec["layer"] = [volume, {"layer": price_layers}]
+        spec["resolve"] = {"scale": {"y": "independent"}}
+    return spec
+
+
+def _chart_period_changes(history, as_of_date):
+    if history.empty:
+        return {}
+
+    closes = history["Close"]
+    last_close = closes.iloc[-1]
+    changes = {}
+    for chart_range in CHART_RANGES:
+        sessions = CHART_INTRADAY_SESSIONS.get(chart_range)
+        if sessions:
+            previous_closes = closes.iloc[:-sessions]
+        else:
+            start_date = pd.Timestamp(_chart_start_date(as_of_date, chart_range))
+            previous_closes = closes.loc[closes.index < start_date]
+        if not previous_closes.empty and previous_closes.iloc[-1] > 0:
+            previous_close = previous_closes.iloc[-1]
+            points = last_close - previous_close
+            changes[chart_range] = (points, points / previous_close * 100)
+    return changes
+
+
+def _chart_change_caption(change):
+    if change is None:
+        return "—"
+    percent = round(change[1], 2)
+    if percent == 0:
+        return "0.00%"
+    color = "green" if percent > 0 else "red"
+    return f":{color}[{percent:+.2f}%]"
+
+
+def render_ihsg_chart(as_of_date):
+    st.markdown('<div class="market-panel-title"><h2>Grafik IHSG</h2></div>', unsafe_allow_html=True)
+    chart_mode = st.radio("Tipe grafik", ["Area", "Candle"], horizontal=True, key="ihsg_chart_mode")
+    chart_body = st.container()
+    try:
+        changes = _chart_period_changes(fetch_chart_history(as_of_date), as_of_date)
+    except (ValueError, KeyError, OSError):
+        changes = {}
+    chart_range = st.radio(
+        "Periode grafik", CHART_RANGES, horizontal=True, label_visibility="collapsed", key="ihsg_chart_range",
+        captions=[_chart_change_caption(changes.get(period)) for period in CHART_RANGES],
+    )
+
+    intraday = chart_range in CHART_INTRADAY_SESSIONS
+    try:
+        prices = fetch_chart_ohlcv(as_of_date, chart_range)
+    except (ValueError, KeyError, OSError):
+        prices = pd.DataFrame()
+    if prices.empty:
+        chart_body.warning("Data IHSG untuk periode ini tidak tersedia. Coba periode lain atau tanggal yang lebih baru.")
+        return
+
+    prices = prices.reindex(columns=["Open", "High", "Low", "Close", "Volume"]).copy()
+    time_format = "%d/%m %H:%M" if intraday else "%d/%m/%y"
+    prices["Waktu"] = prices.index.strftime("%H:%M" if chart_range == "1 day" else time_format)
+    for field in ("Open", "High", "Low"):
+        prices[field] = prices[field].fillna(prices["Close"])
+    prices["Volume"] = prices["Volume"].fillna(0)
+    prices["MA20"] = prices["Close"].rolling(20, min_periods=1).mean()
+    prices["Arah"] = np.where(prices["Close"] >= prices["Open"], "Naik", "Turun")
+    prices["BodyBot"] = prices[["Open", "Close"]].min(axis=1)
+    prices["BodyTop"] = prices[["Open", "Close"]].max(axis=1).clip(lower=prices["BodyBot"] + 0.01)
+
+    last = prices.iloc[-1]
+    selected_change = changes.get(chart_range)
+    change = selected_change[0] if selected_change else last["Close"] - prices["Close"].iloc[0]
+    accent = DARK["accent"] if change >= 0 else DARK["down"]
+    chart_body.caption(
+        f"{last.name.strftime(time_format)} · O {last['Open']:,.2f} · H {last['High']:,.2f} · "
+        f"L {last['Low']:,.2f} · C {last['Close']:,.2f}"
+        + (f" · MA20 {last['MA20']:,.2f}" if chart_mode == "Candle" else "")
+    )
+    spec = _ihsg_chart_spec(prices, chart_mode, intraday, accent)
+    chart_body.vega_lite_chart(prices.reset_index(drop=True), spec, theme=None, use_container_width=True)
 
 
 def page_auto(model):
-    hero("Prediksi Otomatis",
-         "Ambil data pasar terbaru dari Yahoo Finance, hitung indikator, lalu prediksi arah IHSG di hari bursa berikutnya.")
-    today_jkt = datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y-%m-%d")
-    col_d, col_b = st.columns([2, 1])
-    with col_d:
-        target_obs_date = st.date_input(
-            "Tanggal referensi (WIB)",
-            value=datetime.strptime(today_jkt, "%Y-%m-%d").date(),
-        )
-    with col_b:
-        st.write("")
-        st.write("")
-        refresh_btn = st.button("🔄 Refresh data pasar", use_container_width=True)
-    if refresh_btn:
-        fetch_latest_features.clear()
+    title_column, action_column = st.columns([4, 1])
+    with title_column:
+        hero("Dashboard IHSG", "Pantau pasar dan bandingkan prediksi arah untuk hari bursa berikutnya.")
+    with action_column:
+        predict = st.button("Jalankan prediksi", type="primary")
 
-    st.caption("Gunakan setelah bursa tutup (sekitar pukul 16.15 WIB) agar data hari ini sudah final.")
-
-    try:
-        auto_vals, actual_obs_date, ihsg_close, fx_close, note = fetch_latest_features(
-            target_obs_date.strftime("%Y-%m-%d")
-        )
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Tanggal data observasi", actual_obs_date)
-        m2.metric("Penutupan IHSG", f"{ihsg_close:,.2f}")
-        m3.metric("Kurs USD/IDR", f"{fx_close:,.2f}")
-        if note:
-            st.info(note)
-
-        # Grafik bergaya Stockbit (proporsional, tanpa celah libur, satu sumbu Y di kanan)
-        bulan_id = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-                    "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
-        chart_df = recent_ohlcv.copy()
-        chart_df.index = pd.to_datetime(chart_df.index)
-        chart_df.index.name = "Tanggal"
-        chart_df = chart_df.reset_index()
-
-        chart_df["TanggalKey"] = chart_df["Tanggal"].apply(
-            lambda d: f"{d.day:02d} {bulan_id[d.month]} {d.year}"
-        )
-
-        chart_df["Open"] = chart_df["Open"].fillna(chart_df["Close"])
-        chart_df["High"] = chart_df["High"].fillna(chart_df["Close"])
-        chart_df["Low"] = chart_df["Low"].fillna(chart_df["Close"])
-        chart_df["Volume"] = chart_df["Volume"].fillna(0)
-        chart_df["MA20"] = chart_df["Close"].rolling(20, min_periods=1).mean()
-        chart_df["Arah"] = np.where(chart_df["Close"] >= chart_df["Open"], "Naik", "Turun")
-
-        # Pastikan candle doji (Open == Close) tetap terlihat sebagai garis tipis
-        chart_df["BodyTop"] = np.maximum(chart_df["Open"], chart_df["Close"])
-        chart_df["BodyBot"] = np.minimum(chart_df["Open"], chart_df["Close"])
-        doji_mask = (chart_df["BodyTop"] - chart_df["BodyBot"]) < 0.05
-        chart_df.loc[doji_mask, "BodyTop"] = chart_df.loc[doji_mask, "BodyBot"] + 0.05
-
-        first_close = float(chart_df["Close"].iloc[0])
-        last_row = chart_df.iloc[-1]
-        last_close = float(last_row["Close"])
-        diff_pts = last_close - first_close
-        diff_pct = (diff_pts / first_close) * 100 if first_close else 0.0
-        is_bull = diff_pts >= 0
-
-        accent = "#10B981" if is_bull else "#EF4444"
-        grad_top = "rgba(16, 185, 129, 0.26)" if is_bull else "rgba(239, 68, 68, 0.26)"
-        grad_bot = "rgba(16, 185, 129, 0.01)" if is_bull else "rgba(239, 68, 68, 0.01)"
-        chg_cls = "up" if is_bull else "down"
-        chg_sign = "+" if is_bull else ""
-
-        # Pilih ~6 label tanggal berjarak merata untuk sumbu X ordinal
-        n_bars = len(chart_df)
-        step = max(1, n_bars // 6)
-        tick_vals = chart_df["TanggalKey"].iloc[::step].tolist()
-        if chart_df["TanggalKey"].iloc[-1] not in tick_vals:
-            tick_vals.append(chart_df["TanggalKey"].iloc[-1])
-
-        hdr_col, mode_col = st.columns([3.4, 1])
-        with hdr_col:
+    predictions = st.container()
+    overview = st.container()
+    chart_column, forecast_column = st.columns([3, 2])
+    with chart_column:
+        chart_panel = st.container(border=True)
+    with forecast_column:
+        with st.container(border=True):
             st.markdown(
-                f'<div class="sec-card" style="margin-bottom:.35rem;padding:.75rem 1rem;">'
-                f'<div class="sec-head" style="margin-bottom:.25rem;">'
-                f'<h4>IHSG • IDX Composite <span class="pill {chg_cls} mono" style="margin-left:.4rem;">'
-                f'{chg_sign}{diff_pts:,.2f} ({chg_sign}{diff_pct:.2f}%)</span></h4>'
-                f'<span class="mono">{n_bars} Hari Bursa</span>'
-                f'</div>'
-                f'<div class="mono" style="font-size:.78rem;color:var(--muted);display:flex;gap:.9rem;flex-wrap:wrap;">'
-                f'<span>O <b style="color:var(--ink)">{last_row["Open"]:,.2f}</b></span>'
-                f'<span>H <b style="color:var(--up)">{last_row["High"]:,.2f}</b></span>'
-                f'<span>L <b style="color:var(--down)">{last_row["Low"]:,.2f}</b></span>'
-                f'<span>C <b style="color:var(--ink)">{last_close:,.2f}</b></span>'
-                f'<span>MA20 <b style="color:#F59E0B">{last_row["MA20"]:,.2f}</b></span>'
-                f'</div></div>',
+                '<div class="market-panel-title"><h2>Prediksi berikutnya</h2>'
+                '<p>Pilih tanggal observasi untuk menjalankan model.</p></div>',
                 unsafe_allow_html=True,
             )
-        with mode_col:
-            chart_mode = st.radio(
-                "Tipe Grafik",
-                ["Area", "Candle"],
-                horizontal=True,
-                label_visibility="collapsed",
-                key="stockbit_chart_mode",
-            )
+            today_jkt = datetime.now(ZoneInfo("Asia/Jakarta")).date()
+            target_obs_date = st.date_input("Tanggal observasi (WIB)", value=today_jkt, max_value=today_jkt)
+            refresh = st.button("Muat ulang data", use_container_width=True)
+            st.caption("Data sesi hari ini final setelah pukul 16.15 WIB.")
+            if model["metrics"]:
+                model_rows = "".join(
+                    f'<div class="forecast-model-row"><span>{escape(name)}</span><span>{stats["accuracy"]:.1%}</span></div>'
+                    for name, stats in model["metrics"].items() if "accuracy" in stats
+                )
+                st.markdown(
+                    f'<section class="forecast-models"><h3>Akurasi data uji</h3>{model_rows}</section>',
+                    unsafe_allow_html=True,
+                )
 
-        x_encoding = {
-            "field": "TanggalKey",
-            "type": "ordinal",
-            "sort": None,
-            "title": None,
-            "axis": {
-                "values": tick_vals,
-                "labelExpr": "slice(datum.value, 0, 6)",
-                "labelAngle": 0,
-                "grid": False,
-                "tickSize": 4,
-            },
-        }
+    if refresh:
+        fetch_latest_features.clear()
+        fetch_chart_history.clear()
+        fetch_chart_ohlcv.clear()
 
-        hover_sel = {
-            "name": "hover",
-            "select": {
-                "type": "point",
-                "encodings": ["x"],
-                "nearest": True,
-                "on": "mouseover",
-                "clear": "mouseout",
-            },
-        }
+    if target_obs_date is None:
+        overview.warning("Pilih tanggal observasi terlebih dahulu.")
+        return
 
-        base_config = {
-            "view": {"stroke": "#22304A", "strokeWidth": 1},
-            "axis": {
-                "gridColor": "#1B2740",
-                "domainColor": "#22304A",
-                "tickColor": "#22304A",
-                "labelColor": "#94A3B8",
-                "labelFont": "JetBrains Mono, monospace",
-                "labelFontSize": 11,
-            },
-        }
-
-        if chart_mode == "Area":
-            low_p, high_p = float(chart_df["Close"].min()), float(chart_df["Close"].max())
-            span = high_p - low_p
-            pad = max(span * 0.16, high_p * 0.005, 1.0)
-            y_min, y_max = low_p - pad, high_p + pad
-
-            spec = {
-                "height": 185,
-                "autosize": {"type": "fit-x", "contains": "padding"},
-                "background": "#111A2E",
-                "padding": {"left": 8, "right": 6, "top": 10, "bottom": 6},
-                "config": base_config,
-                "layer": [
-                    {
-                        "mark": {
-                            "type": "area",
-                            "line": {"color": accent, "width": 2.2},
-                            "color": {
-                                "x1": 1, "y1": 1, "x2": 1, "y2": 0,
-                                "gradient": "linear",
-                                "stops": [
-                                    {"offset": 0, "color": grad_bot},
-                                    {"offset": 1, "color": grad_top},
-                                ],
-                            },
-                        },
-                        "encoding": {
-                            "x": x_encoding,
-                            "y": {
-                                "field": "Close",
-                                "type": "quantitative",
-                                "title": None,
-                                "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 4},
-                            },
-                        },
-                    },
-                    {
-                        "data": {"values": [{"base": first_close}]},
-                        "mark": {"type": "rule", "color": "#64748B", "strokeDash": [4, 4], "strokeWidth": 1.1},
-                        "encoding": {
-                            "y": {"field": "base", "type": "quantitative", "axis": None},
-                        },
-                    },
-                    {
-                        "data": {"values": [{"last": last_close}]},
-                        "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
-                        "encoding": {
-                            "y": {"field": "last", "type": "quantitative", "axis": None},
-                        },
-                    },
-                    {
-                        "params": [hover_sel],
-                        "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
-                        "encoding": {
-                            "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
-                            "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
-                            "tooltip": [
-                                {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
-                                {"field": "Close", "type": "quantitative", "title": "Close", "format": ",.2f"},
-                                {"field": "Open", "type": "quantitative", "title": "Open", "format": ",.2f"},
-                                {"field": "High", "type": "quantitative", "title": "High", "format": ",.2f"},
-                                {"field": "Low", "type": "quantitative", "title": "Low", "format": ",.2f"},
-                            ],
-                        },
-                    },
-                    {
-                        "mark": {"type": "point", "filled": True, "size": 70, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
-                        "encoding": {
-                            "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
-                            "y": {"field": "Close", "type": "quantitative", "axis": None},
-                            "opacity": {"condition": {"param": "hover", "empty": False, "value": 1}, "value": 0},
-                        },
-                    },
-                ],
-            }
-        else:
-            low_p, high_p = float(chart_df["Low"].min()), float(chart_df["High"].max())
-            span = high_p - low_p
-            pad_top = max(span * 0.12, high_p * 0.004, 1.0)
-            pad_bot = max(span * 0.22, high_p * 0.007, 1.5)
-            y_min, y_max = low_p - pad_bot, high_p + pad_top
-
-            max_vol = float(chart_df["Volume"].max())
-            vol_top = max_vol * 5.0 if max_vol > 0 else 1.0
-            color_scale = {"domain": ["Naik", "Turun"], "range": ["#10B981", "#EF4444"]}
-
-            spec = {
-                "height": 205,
-                "autosize": {"type": "fit-x", "contains": "padding"},
-                "background": "#111A2E",
-                "padding": {"left": 8, "right": 6, "top": 10, "bottom": 6},
-                "resolve": {"scale": {"y": "independent"}},
-                "config": base_config,
-                "layer": [
-                    {
-                        "mark": {"type": "bar", "opacity": 0.24, "cornerRadiusTopLeft": 1, "cornerRadiusTopRight": 1},
-                        "encoding": {
-                            "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
-                            "y": {
-                                "field": "Volume",
-                                "type": "quantitative",
-                                "scale": {"domain": [0, vol_top]},
-                                "axis": None,
-                            },
-                            "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
-                        },
-                    },
-                    {
-                        "mark": {"type": "rule", "strokeWidth": 1.3},
-                        "encoding": {
-                            "x": x_encoding,
-                            "y": {
-                                "field": "Low",
-                                "type": "quantitative",
-                                "title": None,
-                                "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 4},
-                            },
-                            "y2": {"field": "High"},
-                            "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
-                        },
-                    },
-                    {
-                        "mark": {"type": "bar", "cornerRadius": 1},
-                        "encoding": {
-                            "x": {
-                                "field": "TanggalKey",
-                                "type": "ordinal",
-                                "sort": None,
-                                "axis": None,
-                                "scale": {"paddingInner": 0.32, "paddingOuter": 0.2},
-                            },
-                            "y": {
-                                "field": "BodyBot",
-                                "type": "quantitative",
-                                "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": None,
-                            },
-                            "y2": {"field": "BodyTop"},
-                            "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
-                        },
-                    },
-                    {
-                        "mark": {"type": "line", "color": "#F59E0B", "strokeWidth": 1.5, "opacity": 0.9},
-                        "encoding": {
-                            "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
-                            "y": {
-                                "field": "MA20",
-                                "type": "quantitative",
-                                "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": None,
-                            },
-                        },
-                    },
-                    {
-                        "data": {"values": [{"last": last_close}]},
-                        "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
-                        "encoding": {
-                            "y": {
-                                "field": "last",
-                                "type": "quantitative",
-                                "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": None,
-                            },
-                        },
-                    },
-                    {
-                        "params": [hover_sel],
-                        "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
-                        "encoding": {
-                            "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
-                            "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
-                            "tooltip": [
-                                {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
-                                {"field": "Open", "type": "quantitative", "title": "Open", "format": ",.2f"},
-                                {"field": "High", "type": "quantitative", "title": "High", "format": ",.2f"},
-                                {"field": "Low", "type": "quantitative", "title": "Low", "format": ",.2f"},
-                                {"field": "Close", "type": "quantitative", "title": "Close", "format": ",.2f"},
-                                {"field": "MA20", "type": "quantitative", "title": "MA20", "format": ",.2f"},
-                                {"field": "Volume", "type": "quantitative", "title": "Volume", "format": ",.0f"},
-                            ],
-                        },
-                    },
-                ],
-            }
-
-        st.vega_lite_chart(chart_df, spec, use_container_width=True)
+    try:
+        auto_vals, actual_obs_date, ihsg_close, fx_close, note, trends = fetch_latest_features(
+            target_obs_date.isoformat()
+        )
+        with overview:
+            _market_overview(auto_vals, actual_obs_date, ihsg_close, fx_close, trends)
+            if note:
+                st.info(note)
+        with chart_panel:
+            render_ihsg_chart(target_obs_date)
 
         row = pd.DataFrame([auto_vals], columns=FEATURE_COLUMNS)
         X = prepare_input(row)
-        with st.expander("Lihat 25 fitur terhitung", expanded=False):
-            st.dataframe(X, use_container_width=True)
-        if st.button("🔮 Prediksi hari bursa berikutnya", type="primary", use_container_width=True):
-            render_prediction_result(model, X, obs_label=actual_obs_date)
+        if predict:
+            st.session_state["auto_prediction_date"] = actual_obs_date
+        if st.session_state.get("auto_prediction_date") == actual_obs_date:
+            with predictions:
+                render_prediction_result(model, X, obs_label=actual_obs_date)
+
+        with st.expander("Rincian 25 fitur"):
+            summary, raw = st.tabs(["Ringkasan per kategori", "Tabel fitur"])
+            with summary:
+                _render_feature_cards(auto_vals)
+            with raw:
+                st.dataframe(X, use_container_width=True)
     except Exception as e:
         overview.error("Gagal mengambil atau memproses data otomatis: " + str(e))
 
 
-def page_csv(model):
-    hero("Upload CSV", "Prediksi banyak baris sekaligus. File harus memuat 25 kolom fitur.")
-    template = pd.DataFrame([{**DEFAULTS,
+def page_csv(bundle):
+    hero(
+        "Upload CSV",
+        "Prediksi banyak baris observasi sekaligus. File CSV wajib memuat seluruh 25 kolom fitur sesuai skema training.",
+    )
+    template = pd.DataFrame([{
+        **DEFAULTS,
         "day_of_week": "0", "month": "1",
         "rsi_zone": "netral", "macd_cross": "bullish",
     }])[FEATURE_COLUMNS]
@@ -913,21 +1191,50 @@ def page_csv(model):
             if raw.empty:
                 raise ValueError("File CSV belum berisi baris observasi.")
             X = prepare_input(raw)
-            st.markdown("#### Pratinjau data")
-            st.dataframe(X.head(10), use_container_width=True)
-            if st.button("🔮 Prediksi data CSV", type="primary", use_container_width=True):
-                preds = model.predict(X)
+            st.success(f"Validasi berhasil: {len(X):,} baris siap diprediksi dengan 25 fitur lengkap.")
+
+            with st.expander("Pratinjau 10 baris pertama", expanded=True):
+                st.dataframe(X.head(10), use_container_width=True)
+
+            signature = (sha256(uploaded.getbuffer()).digest(), os.stat(MODEL_PATH).st_mtime_ns)
+            if st.button("Jalankan Prediksi Batch CSV", type="primary", use_container_width=True):
                 result = raw.copy()
-                result["prediksi_arah_ihsg"] = [prediction_label(p) for p in preds]
-                if hasattr(model, "predict_proba"):
-                    probs = model.predict_proba(X)
-                    classes = list(model.classes_)
-                    if 1 in classes:
-                        result["probabilitas_naik"] = probs[:, classes.index(1)]
-                    if 0 in classes:
-                        result["probabilitas_turun"] = probs[:, classes.index(0)]
-                st.markdown("#### Hasil prediksi")
-                st.dataframe(result, use_container_width=True)
+                direction_columns = []
+                cards = []
+                for name, model in bundle["models"].items():
+                    suffix = "_".join(name.lower().split())
+                    column = f"prediksi_{suffix}"
+                    threshold = bundle["metrics"].get(name, {}).get("threshold")
+                    labels, p_up, p_down = _predict_model(model, X, threshold)
+                    result[column] = labels
+                    direction_columns.append(column)
+                    if p_up is not None:
+                        result[f"probabilitas_naik_{suffix}"] = p_up
+                    if p_down is not None:
+                        result[f"probabilitas_turun_{suffix}"] = p_down
+
+                    n_up = labels.count("NAIK")
+                    n_down = len(labels) - n_up
+                    probability = f"{float(np.mean(p_up)):.1%}" if p_up is not None else "—"
+                    cards.append(
+                        f'<article class="prediction-card">'
+                        f'<h3 class="prediction-name">{escape(name)}</h3>'
+                        f'<div class="problegend"><span class="u mono">{n_up:,} naik</span>'
+                        f'<span class="d mono">{n_down:,} turun</span></div>'
+                        f'<div class="prediction-validation">Rata-rata peluang naik '
+                        f'<span class="prediction-metric mono">{probability}</span></div></article>'
+                    )
+
+                front_columns = direction_columns + [c for c in result if c not in raw and c not in direction_columns]
+                result = result[front_columns + [c for c in raw if c not in front_columns]]
+                st.session_state["ihsg_csv_prediction"] = (signature, result, cards)
+
+            previous = st.session_state.get("ihsg_csv_prediction")
+            if previous is not None and previous[0] == signature:
+                _, result, cards = previous
+                st.subheader(f"Hasil Prediksi · {len(result):,} Observasi")
+                st.markdown(f'<div class="prediction-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+                st.dataframe(result, use_container_width=True, hide_index=True)
                 st.download_button(
                     "⬇️ Unduh Hasil Prediksi (.csv)",
                     data=result.to_csv(index=False).encode("utf-8"),
@@ -939,9 +1246,11 @@ def page_csv(model):
             st.error(str(e))
 
 
-def page_manual(model):
-    hero("Input Manual",
-         "Isi nilai fitur sendiri untuk mencoba model. Nilai awal hanya contoh netral, bukan data pasar aktual.")
+def page_manual(bundle):
+    hero(
+        "Input Manual",
+        "Uji sensitivitas model dengan memasukkan nilai 25 fitur secara mandiri. Nilai bawaan merupakan kondisi netral, bukan data pasar aktual.",
+    )
     with st.form("manual_prediction"):
         values = {}
 
@@ -1003,25 +1312,76 @@ def page_manual(model):
             st.error("Prediksi gagal: " + str(e))
 
 
-def page_about():
-    hero("Tentang Model", "Cara kerja, target prediksi, dan batasan penggunaan.")
+def page_about(bundle):
+    hero(
+        "Tentang Model",
+        "Arsitektur pipeline machine learning, definisi target prediksi, serta rincian 25 fitur yang digunakan.",
+    )
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown(
+            '<div class="sec-card">'
+            '<div class="sec-head"><h4>Arsitektur & Target</h4></div>'
+            '<p style="font-size:.9rem;line-height:1.6;margin:0;">'
+            f'<b>Algoritma:</b> {escape(", ".join(bundle["models"]))}.<br><br>'
+            '<b>Target Klasifikasi:</b><br>'
+            '• <span class="pill up">1 = NAIK</span> Penutupan besok &gt; penutupan hari ini.<br>'
+            '• <span class="pill down">0 = TURUN</span> Penutupan besok &le; penutupan hari ini.'
+            '</p></div>',
+            unsafe_allow_html=True,
+        )
+    with c2:
+        st.markdown(
+            '<div class="sec-card">'
+            '<div class="sec-head"><h4>Sumber Data & Konsistensi</h4></div>'
+            '<p style="font-size:.9rem;line-height:1.6;margin:0;">'
+            '<b>Sumber Otomatis:</b> Yahoo Finance (<span class="mono">^JKSE</span> untuk IHSG '
+            'dan <span class="mono">IDR=X</span> untuk USD/IDR).<br><br>'
+            '<b>Fitur:</b> Prediksi otomatis dan notebook memakai rumus 25 fitur yang sama. '
+            'Evaluasi utama memakai histori pada kalender bersama IHSG dan kurs. '
+            'Prediksi otomatis memakai jendela 300 hari kalender dan meneruskan nilai kurs terakhir saat datanya kosong.'
+            '</p></div>',
+            unsafe_allow_html=True,
+        )
+
+    evaluation = bundle["evaluation"]
+    if evaluation:
+        st.subheader("Evaluasi Historis")
+        st.caption(
+            f'{evaluation["test_start"]} sampai {evaluation["test_end"]} · '
+            f'{evaluation["test_rows"]:,} observasi uji kronologis. '
+            f'Akurasi tebakan kelas mayoritas {evaluation["dummy_accuracy"]:.2%}.'
+        )
+        rows = []
+        for name, metrics in bundle["metrics"].items():
+            improvement = (metrics["accuracy"] - metrics["baseline_accuracy"]) * 100
+            rows.append({
+                "Model": name,
+                "Akurasi referensi": f'{metrics["baseline_accuracy"]:.2%}',
+                "Akurasi": f'{metrics["accuracy"]:.2%}',
+                "Perubahan": f"{improvement:+.2f} poin",
+                "Akurasi seimbang": f'{metrics["balanced_accuracy"]:.2%}',
+            })
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        if "Gradient Boosting" in bundle["models"]:
+            st.caption("Referensi Gradient Boosting memakai klasifikasi kelas mayoritas dari notebook awal.")
+
+    st.markdown("#### Ringkasan 25 Fitur Input")
+    feat_summary = pd.DataFrame([
+        ("Tren & Moving Average", 9, "ret_1d, ret_5d, ret_10d, close_sma5/10/20, close_ema5/10/20"),
+        ("Momentum & Volatilitas", 8, "rsi14 (Wilder), macd, macd_signal, bb_pctb, stoch_k, atr14_pct, vol10, volume_chg"),
+        ("Makro Kurs USD/IDR", 4, "fx_ret_1d, fx_ret_5d, fx_close_sma10, fx_vol10 (di-lag 1 hari bursa)"),
+        ("Kalender & Kategori", 4, "day_of_week (0–4), month (1–12), rsi_zone, macd_cross"),
+    ], columns=["Kelompok Fitur", "Jumlah", "Daftar Fitur"])
+    st.dataframe(feat_summary, use_container_width=True, hide_index=True)
+
     st.markdown(
-        """
-**Model:** Random Forest di dalam pipeline preprocessing (winsorizing, one-hot encoding).
-
-**Target:** `1 = IHSG naik`, `0 = IHSG turun` pada hari bursa berikutnya
-(penutupan besok dibanding penutupan hari ini).
-
-**Fitur (25):** return, rasio harga terhadap rata-rata bergerak (SMA/EMA), RSI (Wilder),
-MACD (dinormalisasi harga), Bollinger %B, Stochastic, ATR, volatilitas, perubahan volume,
-indikator USD/IDR (di-lag 1 hari), serta hari, bulan, zona RSI, dan persilangan MACD.
-
-**Sumber data otomatis:** Yahoo Finance (`^JKSE` dan `IDR=X`). Rumus fitur di aplikasi
-disalin persis dari notebook training agar preprocessing identik.
-
-**Catatan:** arah harian IHSG mendekati acak, sehingga akurasi model wajar hanya
-sedikit di atas tebakan. Ini proyek edukasi, bukan saran investasi.
-        """
+        '<div class="disclaimer"><b>Batasan Penggunaan:</b> Pergerakan harian indeks saham '
+        'memiliki tingkat noise tinggi sehingga akurasi model umumnya hanya sedikit di atas '
+        'tebakan acak. Aplikasi ini ditujukan untuk pembelajaran dan eksplorasi kuantitatif, '
+        'bukan rekomendasi transaksi.</div>',
+        unsafe_allow_html=True,
     )
 
 
@@ -1043,8 +1403,9 @@ def main():
 
     with st.sidebar:
         st.markdown(
-            '<div class="brand"><div class="logo">📈</div><div><b>IHSG Predictor</b>'
-            '<small>Arah pasar esok hari</small></div></div>',
+            '<div class="brand"><div class="logo" aria-hidden="true">IH</div><div><b>IHSG Predictor</b>'
+            '<small>IDX Composite</small></div></div>'
+            '<p class="sidebar-section">Menu</p>',
             unsafe_allow_html=True,
         )
         st.radio(
@@ -1052,7 +1413,14 @@ def main():
             on_change=_sync, args=("nav_side", "nav_top"),
         )
         st.divider()
-        dark = st.toggle("🌙 Mode gelap", key="dark_mode")
+        st.markdown(
+            f'<div class="side-status">'
+            f'<div class="row"><span class="lbl">IDX Composite</span><span class="market-state-dot" aria-hidden="true"></span></div>'
+            f'<div class="row"><span class="lbl">Waktu WIB</span><span class="val mono">{now_jkt.strftime("%H:%M")}</span></div>'
+            f'<div class="row"><span class="lbl">Status Bursa</span><span class="val">{market_status}</span></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
         st.caption("Proyek edukasi. Bukan saran investasi.")
 
     st.markdown(build_css(), unsafe_allow_html=True)
