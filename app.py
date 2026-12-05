@@ -30,6 +30,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 TRAIN_SKLEARN_VERSION = "1.6.1"
 
+
 # --------------------------------------------------------------------------
 # Kelas kustom yang dirujuk model (harus sama persis dengan notebook training)
 # --------------------------------------------------------------------------
@@ -58,6 +59,7 @@ try:
 except Exception:
     pass
 
+
 # --------------------------------------------------------------------------
 # Feature engineering: SALINAN PERSIS dari notebook
 # --------------------------------------------------------------------------
@@ -66,6 +68,7 @@ def rsi(close, n=14):
     up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
     dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
     return 100 - 100 / (1 + up / dn)
+
 
 def build_features(df, lag_fx=True):
     X = pd.DataFrame(index=df.index)
@@ -111,6 +114,7 @@ def build_features(df, lag_fx=True):
     X["macd_cross"] = np.where(macd > sig, "bullish", "bearish")
     return X
 
+
 FEATURE_COLUMNS = [
     "ret_1d", "ret_5d", "ret_10d",
     "close_sma5", "close_ema5", "close_sma10", "close_ema10",
@@ -150,6 +154,7 @@ DARK = dict(
     downline="#682930", blue="#3B82F6", bluehover="#2563EB", bluesoft="#172744",
     side="#0D1526", hero="#131E36", hero2="#1B2B4B", heroline="#2A3F6B",
 )
+
 
 def build_css() -> str:
     vars_css = ";".join(f"--{k}:{val}" for k, val in DARK.items())
@@ -358,6 +363,21 @@ button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputSt
 .st-key-nav_top [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
 .st-key-nav_top [role="radiogroup"] label p { font-weight: 700; font-size: .88rem; text-align: center; }
 
+/* Compact Chart Mode Switcher */
+.st-key-stockbit_chart_mode [role="radiogroup"] {
+  display: flex; gap: .35rem; justify-content: flex-end; margin-top: .35rem;
+}
+.st-key-stockbit_chart_mode [role="radiogroup"] label {
+  padding: .42rem .85rem; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); cursor: pointer;
+}
+.st-key-stockbit_chart_mode [role="radiogroup"] label > div:first-child { display: none; }
+.st-key-stockbit_chart_mode [role="radiogroup"] label:has(input:checked) {
+  background: var(--blue); border-color: var(--blue);
+}
+.st-key-stockbit_chart_mode [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
+.st-key-stockbit_chart_mode [role="radiogroup"] label p { font-size: .82rem; font-weight: 700; }
+
 /* Verdict Card */
 .verdict {
   border-radius: 20px; padding: 1.65rem 1.85rem; margin: 1.1rem 0 1.2rem 0;
@@ -418,6 +438,7 @@ button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputSt
 </style>"""
     return template.replace("__VARS__", vars_css)
 
+
 # --------------------------------------------------------------------------
 # Pengambilan data dan perhitungan fitur (memakai build_features dari notebook)
 # --------------------------------------------------------------------------
@@ -426,6 +447,7 @@ def _extract_close_series(df: pd.DataFrame) -> pd.Series:
     s = pd.to_numeric(close, errors="coerce").dropna()
     s.index = pd.to_datetime(s.index).tz_localize(None).normalize()
     return s[~s.index.duplicated(keep="last")]
+
 
 def _extract_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     names = ["Open", "High", "Low", "Close", "Volume"]
@@ -446,7 +468,7 @@ def fetch_latest_features(as_of_date_str: str):
     """
     Ambil IHSG (^JKSE) dan USD/IDR (IDR=X) sampai as_of_date_str, hitung 25 fitur
     dengan fungsi yang sama seperti notebook, dan kembalikan fitur hari bursa terakhir.
-    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_close_series)
+    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_ohlcv)
     """
     end_dt = datetime.strptime(as_of_date_str, "%Y-%m-%d") + timedelta(days=1)
     start_dt = end_dt - timedelta(days=300)   # cukup panjang agar EMA/RSI stabil
@@ -501,6 +523,7 @@ def fetch_latest_features(as_of_date_str: str):
         recent_ohlcv,
     )
 
+
 # --------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------
@@ -513,6 +536,7 @@ def load_model():
             "di folder yang sama dengan app.py."
         )
     return joblib.load(model_path)
+
 
 def prepare_input(df):
     missing = [c for c in FEATURE_COLUMNS if c not in df.columns]
@@ -542,11 +566,13 @@ def prepare_input(df):
             raise ValueError(f"Nilai {col} tidak valid: {invalid}. Pilihan yang diterima: {sorted(valid)}")
     return X
 
+
 def prediction_label(value):
     try:
         return "NAIK" if int(value) == 1 else "TURUN"
     except Exception:
         return str(value)
+
 
 def _confidence_label(p_up: float) -> str:
     margin = abs(p_up - 0.5)
@@ -555,6 +581,7 @@ def _confidence_label(p_up: float) -> str:
     if margin < 0.10:
         return "Keyakinan Moderat"
     return "Keyakinan Tinggi"
+
 
 def render_prediction_result(model, X: pd.DataFrame, obs_label: Optional[str] = None):
     pred = model.predict(X)[0]
@@ -598,6 +625,7 @@ def render_prediction_result(model, X: pd.DataFrame, obs_label: Optional[str] = 
         unsafe_allow_html=True,
     )
 
+
 def hero(badge: str, title: str, text: str):
     st.markdown(
         f'<div class="hero"><span class="hero-badge">{badge}</span>'
@@ -605,10 +633,12 @@ def hero(badge: str, title: str, text: str):
         unsafe_allow_html=True,
     )
 
+
 def _fmt_pct_pill(val: float, invert: bool = False) -> str:
     cls = "up" if (val >= 0 and not invert) or (val < 0 and invert) else "down"
     sign = "+" if val >= 0 else ""
     return f'<span class="pill {cls} mono">{sign}{val*100:.2f}%</span>'
+
 
 def _render_feature_cards(vals: dict):
     groups = [
@@ -650,6 +680,7 @@ def _render_feature_cards(vals: dict):
         )
         cards_html.append(f'<div class="feat-box"><h5>{title}</h5>{row_items}</div>')
     st.markdown(f'<div class="feat-grid">{"".join(cards_html)}</div>', unsafe_allow_html=True)
+
 
 def page_auto(model):
     hero(
@@ -704,9 +735,16 @@ def page_auto(model):
         if note:
             st.info(note)
 
-# Grafik bergaya Stockbit (sumbu Y di kanan, baseline putus-putus, crosshair, Area/Candle)
+        # Grafik bergaya Stockbit (ordinal tanpa celah libur, sumbu Y kanan, crosshair mulus)
         with st.container():
+            bulan_id = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+                        "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
             chart_df = recent_ohlcv.reset_index().rename(columns={"index": "Tanggal"})
+            chart_df["Tanggal"] = pd.to_datetime(chart_df["Tanggal"])
+            chart_df["TanggalKey"] = chart_df["Tanggal"].apply(
+                lambda d: f"{d.day:02d} {bulan_id[d.month]} {d.year}"
+            )
+
             chart_df["Open"] = chart_df["Open"].fillna(chart_df["Close"])
             chart_df["High"] = chart_df["High"].fillna(chart_df["Close"])
             chart_df["Low"] = chart_df["Low"].fillna(chart_df["Close"])
@@ -722,30 +760,39 @@ def page_auto(model):
 
             first_close = float(chart_df["Close"].iloc[0])
             last_row = chart_df.iloc[-1]
-            diff_pts = float(last_row["Close"]) - first_close
+            last_close = float(last_row["Close"])
+            diff_pts = last_close - first_close
             diff_pct = (diff_pts / first_close) * 100 if first_close else 0.0
             is_bull = diff_pts >= 0
 
             accent = "#10B981" if is_bull else "#EF4444"
-            grad_top = "rgba(16, 185, 129, 0.28)" if is_bull else "rgba(239, 68, 68, 0.28)"
+            grad_top = "rgba(16, 185, 129, 0.26)" if is_bull else "rgba(239, 68, 68, 0.26)"
             grad_bot = "rgba(16, 185, 129, 0.01)" if is_bull else "rgba(239, 68, 68, 0.01)"
             chg_cls = "up" if is_bull else "down"
             chg_sign = "+" if is_bull else ""
 
-            hdr_col, mode_col = st.columns([3.2, 1])
+            # Pilih ~6 label tanggal berjarak merata untuk sumbu X ordinal
+            n_bars = len(chart_df)
+            step = max(1, n_bars // 6)
+            tick_vals = chart_df["TanggalKey"].iloc[::step].tolist()
+            if chart_df["TanggalKey"].iloc[-1] not in tick_vals:
+                tick_vals.append(chart_df["TanggalKey"].iloc[-1])
+
+            hdr_col, mode_col = st.columns([3.4, 1])
             with hdr_col:
                 st.markdown(
-                    f'<div class="sec-card" style="margin-bottom:.35rem;padding:.85rem 1.1rem;">'
-                    f'<div class="sec-head" style="margin-bottom:.25rem;">'
+                    f'<div class="sec-card" style="margin-bottom:.4rem;padding:.85rem 1.1rem;">'
+                    f'<div class="sec-head" style="margin-bottom:.3rem;">'
                     f'<h4>IHSG • IDX Composite <span class="pill {chg_cls} mono" style="margin-left:.4rem;">'
                     f'{chg_sign}{diff_pts:,.2f} ({chg_sign}{diff_pct:.2f}%)</span></h4>'
-                    f'<span class="mono">45 Hari Bursa</span>'
+                    f'<span class="mono">{n_bars} Hari Bursa</span>'
                     f'</div>'
-                    f'<div class="mono" style="font-size:.78rem;color:var(--muted);display:flex;gap:.9rem;flex-wrap:wrap;">'
+                    f'<div class="mono" style="font-size:.78rem;color:var(--muted);display:flex;gap:.95rem;flex-wrap:wrap;">'
                     f'<span>O <b style="color:var(--ink)">{last_row["Open"]:,.2f}</b></span>'
                     f'<span>H <b style="color:var(--up)">{last_row["High"]:,.2f}</b></span>'
                     f'<span>L <b style="color:var(--down)">{last_row["Low"]:,.2f}</b></span>'
-                    f'<span>C <b style="color:var(--ink)">{last_row["Close"]:,.2f}</b></span>'
+                    f'<span>C <b style="color:var(--ink)">{last_close:,.2f}</b></span>'
+                    f'<span>MA20 <b style="color:#F59E0B">{last_row["MA20"]:,.2f}</b></span>'
                     f'</div></div>',
                     unsafe_allow_html=True,
                 )
@@ -758,40 +805,57 @@ def page_auto(model):
                     key="stockbit_chart_mode",
                 )
 
+            x_encoding = {
+                "field": "TanggalKey",
+                "type": "ordinal",
+                "sort": None,
+                "title": None,
+                "axis": {
+                    "values": tick_vals,
+                    "labelExpr": "slice(datum.value, 0, 6)",
+                    "labelAngle": 0,
+                    "grid": False,
+                    "tickSize": 4,
+                },
+            }
+
+            hover_sel = {
+                "name": "hover",
+                "select": {
+                    "type": "point",
+                    "encodings": ["x"],
+                    "nearest": True,
+                    "on": "mouseover",
+                    "clear": "mouseout",
+                },
+            }
+
+            base_config = {
+                "view": {"stroke": "#22304A", "strokeWidth": 1},
+                "axis": {
+                    "gridColor": "#1B2740",
+                    "domainColor": "#22304A",
+                    "tickColor": "#22304A",
+                    "labelColor": "#94A3B8",
+                    "labelFont": "JetBrains Mono, monospace",
+                    "labelFontSize": 11,
+                },
+            }
+
             if chart_mode == "Area":
                 low_p, high_p = float(chart_df["Close"].min()), float(chart_df["Close"].max())
                 span = high_p - low_p
-                pad = max(span * 0.42, high_p * 0.014)
+                pad = max(span * 0.18, high_p * 0.005, 1.0)
                 y_min, y_max = low_p - pad, high_p + pad
 
-                hover_sel = {
-                    "name": "hover",
-                    "select": {
-                        "type": "point",
-                        "fields": ["Tanggal"],
-                        "nearest": True,
-                        "on": "mouseover",
-                        "clear": "mouseout",
-                    },
-                }
-
                 spec = {
-                    "height": 250,
+                    "width": "container",
+                    "height": 265,
                     "background": "#111A2E",
-                    "padding": {"left": 14, "right": 10, "top": 14, "bottom": 10},
-                    "config": {
-                        "view": {"stroke": "#22304A", "strokeWidth": 1},
-                        "axis": {
-                            "gridColor": "#1B2740",
-                            "domainColor": "#22304A",
-                            "tickColor": "#22304A",
-                            "labelColor": "#94A3B8",
-                            "labelFont": "JetBrains Mono, monospace",
-                            "labelFontSize": 11,
-                        },
-                    },
+                    "padding": {"left": 12, "right": 10, "top": 14, "bottom": 10},
+                    "config": base_config,
                     "layer": [
-                        # Area + garis utama Stockbit
+                        # Area + garis utama
                         {
                             "mark": {
                                 "type": "area",
@@ -806,17 +870,12 @@ def page_auto(model):
                                 },
                             },
                             "encoding": {
-                                "x": {
-                                    "field": "Tanggal",
-                                    "type": "temporal",
-                                    "title": None,
-                                    "axis": {"format": "%d %b", "tickCount": 6, "grid": False},
-                                },
+                                "x": x_encoding,
                                 "y": {
                                     "field": "Close",
                                     "type": "quantitative",
                                     "title": None,
-                                    "scale": {"domain": [y_min, y_max], "zero": False, "nice": True},
+                                    "scale": {"domain": [y_min, y_max], "zero": False},
                                     "axis": {"orient": "right", "format": ",.0f", "tickCount": 5},
                                 },
                             },
@@ -824,29 +883,36 @@ def page_auto(model):
                         # Garis putus-putus baseline (awal periode)
                         {
                             "data": {"values": [{"base": first_close}]},
-                            "mark": {"type": "rule", "color": "#64748B", "strokeDash": [4, 4], "strokeWidth": 1.2},
+                            "mark": {"type": "rule", "color": "#64748B", "strokeDash": [4, 4], "strokeWidth": 1.1},
                             "encoding": {"y": {"field": "base", "type": "quantitative"}},
+                        },
+                        # Garis putus-putus harga terakhir
+                        {
+                            "data": {"values": [{"last": last_close}]},
+                            "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
+                            "encoding": {"y": {"field": "last", "type": "quantitative"}},
                         },
                         # Crosshair vertikal saat hover
                         {
                             "params": [hover_sel],
                             "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
                             "encoding": {
-                                "x": {"field": "Tanggal", "type": "temporal"},
-                                "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.9}, "value": 0},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
+                                "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
                                 "tooltip": [
-                                    {"field": "Tanggal", "type": "temporal", "title": "Tanggal", "format": "%d %b %Y"},
-                                    {"field": "Close", "type": "quantitative", "title": "Penutupan", "format": ",.2f"},
-                                    {"field": "High", "type": "quantitative", "title": "Tertinggi", "format": ",.2f"},
-                                    {"field": "Low", "type": "quantitative", "title": "Terendah", "format": ",.2f"},
+                                    {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
+                                    {"field": "Close", "type": "quantitative", "title": "Close", "format": ",.2f"},
+                                    {"field": "Open", "type": "quantitative", "title": "Open", "format": ",.2f"},
+                                    {"field": "High", "type": "quantitative", "title": "High", "format": ",.2f"},
+                                    {"field": "Low", "type": "quantitative", "title": "Low", "format": ",.2f"},
                                 ],
                             },
                         },
                         # Titik sorot saat hover
                         {
-                            "mark": {"type": "point", "filled": True, "size": 70, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
+                            "mark": {"type": "point", "filled": True, "size": 75, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
                             "encoding": {
-                                "x": {"field": "Tanggal", "type": "temporal"},
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
                                 "y": {"field": "Close", "type": "quantitative"},
                                 "opacity": {"condition": {"param": "hover", "empty": False, "value": 1}, "value": 0},
                             },
@@ -856,121 +922,107 @@ def page_auto(model):
             else:
                 low_p, high_p = float(chart_df["Low"].min()), float(chart_df["High"].max())
                 span = high_p - low_p
-                pad = max(span * 0.35, high_p * 0.012)
-                y_min, y_max = low_p - pad, high_p + pad
+                # Ruang bawah sedikit lebih longgar untuk sub-bar Volume agar tidak bertabrakan dengan wick
+                pad_top = max(span * 0.14, high_p * 0.004, 1.0)
+                pad_bot = max(span * 0.24, high_p * 0.007, 1.5)
+                y_min, y_max = low_p - pad_bot, high_p + pad_top
 
+                max_vol = float(chart_df["Volume"].max())
+                vol_top = max_vol * 5.0 if max_vol > 0 else 1.0
                 color_scale = {"domain": ["Naik", "Turun"], "range": ["#10B981", "#EF4444"]}
-                hover_sel = {
-                    "name": "hover",
-                    "select": {
-                        "type": "point",
-                        "fields": ["Tanggal"],
-                        "nearest": True,
-                        "on": "mouseover",
-                        "clear": "mouseout",
-                    },
-                }
 
                 spec = {
+                    "width": "container",
+                    "height": 285,
                     "background": "#111A2E",
-                    "padding": {"left": 14, "right": 10, "top": 12, "bottom": 8},
-                    "spacing": 6,
-                    "resolve": {"scale": {"x": "shared"}},
-                    "config": {
-                        "view": {"stroke": "#22304A", "strokeWidth": 1},
-                        "axis": {
-                            "gridColor": "#1B2740",
-                            "domainColor": "#22304A",
-                            "tickColor": "#22304A",
-                            "labelColor": "#94A3B8",
-                            "labelFont": "JetBrains Mono, monospace",
-                            "labelFontSize": 11,
-                        },
-                    },
-                    "vconcat": [
-                        # Panel Utama: Candlestick + MA20
+                    "padding": {"left": 12, "right": 10, "top": 14, "bottom": 10},
+                    "resolve": {"scale": {"y": "independent"}},
+                    "config": base_config,
+                    "layer": [
+                        # Volume bar transparan di bagian bawah (skala Y independen)
                         {
-                            "width": "container",
-                            "height": 215,
-                            "layer": [
-                                # Sumbu High-Low (Wick)
-                                {
-                                    "mark": {"type": "rule", "strokeWidth": 1.2},
-                                    "encoding": {
-                                        "x": {"field": "Tanggal", "type": "temporal", "axis": None},
-                                        "y": {
-                                            "field": "Low",
-                                            "type": "quantitative",
-                                            "title": None,
-                                            "scale": {"domain": [y_min, y_max], "zero": False, "nice": True},
-                                            "axis": {"orient": "right", "format": ",.0f", "tickCount": 5},
-                                        },
-                                        "y2": {"field": "High"},
-                                        "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
-                                    },
-                                },
-                                # Badan Candle (Open-Close)
-                                {
-                                    "mark": {"type": "bar", "size": 6.5, "cornerRadius": 1},
-                                    "encoding": {
-                                        "x": {"field": "Tanggal", "type": "temporal", "axis": None},
-                                        "y": {"field": "BodyBot", "type": "quantitative"},
-                                        "y2": {"field": "BodyTop"},
-                                        "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
-                                    },
-                                },
-                                # Garis MA20 (khas Chartbit Stockbit)
-                                {
-                                    "mark": {"type": "line", "color": "#F59E0B", "strokeWidth": 1.4, "opacity": 0.85},
-                                    "encoding": {
-                                        "x": {"field": "Tanggal", "type": "temporal"},
-                                        "y": {"field": "MA20", "type": "quantitative"},
-                                    },
-                                },
-                                # Crosshair hover
-                                {
-                                    "params": [hover_sel],
-                                    "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
-                                    "encoding": {
-                                        "x": {"field": "Tanggal", "type": "temporal"},
-                                        "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.9}, "value": 0},
-                                        "tooltip": [
-                                            {"field": "Tanggal", "type": "temporal", "title": "Tanggal", "format": "%d %b %Y"},
-                                            {"field": "Open", "type": "quantitative", "title": "Open", "format": ",.2f"},
-                                            {"field": "High", "type": "quantitative", "title": "High", "format": ",.2f"},
-                                            {"field": "Low", "type": "quantitative", "title": "Low", "format": ",.2f"},
-                                            {"field": "Close", "type": "quantitative", "title": "Close", "format": ",.2f"},
-                                            {"field": "MA20", "type": "quantitative", "title": "MA20", "format": ",.2f"},
-                                        ],
-                                    },
-                                },
-                            ],
-                        },
-                        # Panel Bawah: Volume Bar
-                        {
-                            "width": "container",
-                            "height": 58,
-                            "mark": {"type": "bar", "size": 6.5, "opacity": 0.65},
+                            "mark": {"type": "bar", "opacity": 0.24, "cornerRadiusTopLeft": 1, "cornerRadiusTopRight": 1},
                             "encoding": {
-                                "x": {
-                                    "field": "Tanggal",
-                                    "type": "temporal",
-                                    "title": None,
-                                    "axis": {"format": "%d %b", "tickCount": 6, "grid": False},
-                                },
+                                "x": x_encoding,
                                 "y": {
                                     "field": "Volume",
                                     "type": "quantitative",
-                                    "title": None,
-                                    "axis": {"orient": "right", "format": "~s", "tickCount": 2, "grid": False},
+                                    "scale": {"domain": [0, vol_top]},
+                                    "axis": None,
                                 },
                                 "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
+                            },
+                        },
+                        # Sumbu High-Low (Wick)
+                        {
+                            "mark": {"type": "rule", "strokeWidth": 1.3},
+                            "encoding": {
+                                "x": x_encoding,
+                                "y": {
+                                    "field": "Low",
+                                    "type": "quantitative",
+                                    "title": None,
+                                    "scale": {"domain": [y_min, y_max], "zero": False},
+                                    "axis": {"orient": "right", "format": ",.0f", "tickCount": 5},
+                                },
+                                "y2": {"field": "High"},
+                                "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
+                            },
+                        },
+                        # Badan Candle (Open-Close) dengan lebar otomatis responsif
+                        {
+                            "mark": {"type": "bar", "cornerRadius": 1},
+                            "encoding": {
+                                "x": {
+                                    "field": "TanggalKey",
+                                    "type": "ordinal",
+                                    "sort": None,
+                                    "scale": {"paddingInner": 0.32, "paddingOuter": 0.2},
+                                },
+                                "y": {"field": "BodyBot", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}},
+                                "y2": {"field": "BodyTop"},
+                                "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
+                            },
+                        },
+                        # Garis MA20
+                        {
+                            "mark": {"type": "line", "color": "#F59E0B", "strokeWidth": 1.5, "opacity": 0.9},
+                            "encoding": {
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
+                                "y": {"field": "MA20", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}},
+                            },
+                        },
+                        # Garis putus-putus harga terakhir
+                        {
+                            "data": {"values": [{"last": last_close}]},
+                            "mark": {"type": "rule", "color": accent, "strokeDash": [2, 3], "strokeWidth": 1.1, "opacity": 0.75},
+                            "encoding": {"y": {"field": "last", "type": "quantitative", "scale": {"domain": [y_min, y_max], "zero": False}}},
+                        },
+                        # Crosshair hover
+                        {
+                            "params": [hover_sel],
+                            "mark": {"type": "rule", "color": "#94A3B8", "strokeDash": [3, 3], "strokeWidth": 1},
+                            "encoding": {
+                                "x": {"field": "TanggalKey", "type": "ordinal", "sort": None},
+                                "opacity": {"condition": {"param": "hover", "empty": False, "value": 0.85}, "value": 0},
+                                "tooltip": [
+                                    {"field": "TanggalKey", "type": "ordinal", "title": "Tanggal"},
+                                    {"field": "Open", "type": "quantitative", "title": "Open", "format": ",.2f"},
+                                    {"field": "High", "type": "quantitative", "title": "High", "format": ",.2f"},
+                                    {"field": "Low", "type": "quantitative", "title": "Low", "format": ",.2f"},
+                                    {"field": "Close", "type": "quantitative", "title": "Close", "format": ",.2f"},
+                                    {"field": "MA20", "type": "quantitative", "title": "MA20", "format": ",.2f"},
+                                    {"field": "Volume", "type": "quantitative", "title": "Volume", "format": ",.0f"},
+                                ],
                             },
                         },
                     ],
                 }
 
             st.vega_lite_chart(chart_df, spec, use_container_width=True)
+
+        row = pd.DataFrame([auto_vals], columns=FEATURE_COLUMNS)
+        X = prepare_input(row)
 
         with st.expander("🔍 Lihat rincian 25 fitur terhitung", expanded=False):
             t1, t2 = st.tabs(["📊 Ringkasan per Kategori", "📋 Tabel Mentah (1×25)"])
@@ -984,6 +1036,7 @@ def page_auto(model):
             render_prediction_result(model, X, obs_label=actual_obs_date)
     except Exception as e:
         st.error("Gagal mengambil atau memproses data otomatis: " + str(e))
+
 
 def page_csv(model):
     hero(
@@ -1070,6 +1123,7 @@ def page_csv(model):
         except Exception as e:
             st.error(str(e))
 
+
 def page_manual(model):
     hero(
         "Simulasi Fitur • Manual",
@@ -1136,6 +1190,7 @@ def page_manual(model):
         except Exception as e:
             st.error("Prediksi gagal: " + str(e))
 
+
 def page_about():
     hero(
         "Dokumentasi & Metodologi",
@@ -1188,10 +1243,13 @@ def page_about():
         unsafe_allow_html=True,
     )
 
+
 PAGES = ["📈  Prediksi Otomatis", "📄  Upload CSV", "✍️  Input Manual", "ℹ️  Tentang Model"]
+
 
 def _sync(src: str, dst: str):
     st.session_state[dst] = st.session_state[src]
+
 
 def main():
     for k in ("nav_side", "nav_top"):
@@ -1256,6 +1314,7 @@ def main():
         '<div class="foot">IHSG Direction Predictor • Hasil bergantung pada kualitas data dan kesesuaian preprocessing.</div>',
         unsafe_allow_html=True,
     )
+
 
 if __name__ == "__main__":
     main()
