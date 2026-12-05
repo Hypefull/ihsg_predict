@@ -146,20 +146,16 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-LIGHT = dict(paper="#E2E6EC", card="#EDF0F5", ink="#13243D", muted="#4E5C73", line="#CBD2DE",
-            up="#0D7A54", upbg="#D5EBE1", upline="#9ACBB6", down="#B83237", downbg="#F0D8DA",
-            downline="#DFA5A8", blue="#1F4E8C", bluehover="#173E71", side="#E7EBF0", hero="#13243D")
 DARK = dict(paper="#0B1220", card="#131D30", ink="#E6ECF5", muted="#93A1B8", line="#26334A",
             up="#34D399", upbg="#0F2E27", upline="#1D5C4A", down="#F87171", downbg="#35181B",
             downline="#6B2C31", blue="#3B82F6", bluehover="#2F6FDB", side="#0F182A", hero="#16233D")
 
 
-def build_css(dark: bool) -> str:
-    t = DARK if dark else LIGHT
-    v = ";".join(f"--{k}:{val}" for k, val in t.items())
+def build_css() -> str:
+    v = ";".join(f"--{k}:{val}" for k, val in DARK.items())
     return """<style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-:root{%s; color-scheme:%s;}
+:root{%s; color-scheme:dark;}
 html, body, [class*="css"], .stApp, button, input, textarea { font-family:'Plus Jakarta Sans', system-ui, sans-serif; }
 .stApp, [data-testid="stAppViewContainer"] { background:var(--paper); }
 .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
@@ -261,7 +257,7 @@ h4 { font-weight:700; letter-spacing:-.01em; }
   .verdict{ padding:1.2rem 1.2rem; } .verdict .big{ font-size:2rem; }
   div[data-testid="stMetricValue"]{ font-size:1.4rem; }
 }
-</style>""" % (v, "dark" if dark else "light")
+</style>""" % v
 
 
 # --------------------------------------------------------------------------
@@ -613,10 +609,9 @@ def main():
         st.radio("Menu", PAGES, key="nav_side", label_visibility="collapsed",
                  on_change=_sync, args=("nav_side", "nav_top"))
         st.divider()
-        dark = st.toggle("🌙 Mode gelap", key="dark_mode")
         st.caption("Proyek edukasi. Bukan saran investasi.")
 
-    st.markdown(build_css(dark), unsafe_allow_html=True)
+    st.markdown(build_css(), unsafe_allow_html=True)
     st.radio("Menu", PAGES, key="nav_top", horizontal=True, label_visibility="collapsed",
              on_change=_sync, args=("nav_top", "nav_side"))
     page = st.session_state["nav_side"]
