@@ -704,17 +704,75 @@ def page_auto(model):
         if note:
             st.info(note)
 
-        # Mini chart pergerakan 30 hari bursa terakhir
+# Mini chart pergerakan 30 hari bursa terakhir
         with st.container():
             low_30, high_30 = float(recent_close.min()), float(recent_close.max())
+            span = high_30 - low_30
+            pad = max(span * 0.45, high_30 * 0.015)
+            y_min, y_max = low_30 - pad, high_30 + pad
+
+            chart_df = recent_close.reset_index()
+            chart_df.columns = ["Tanggal", "IHSG"]
+
             st.markdown(
-                f'<div class="sec-card"><div class="sec-head">'
+                f'<div class="sec-card" style="margin-bottom:.45rem;"><div class="sec-head" style="margin-bottom:0;">'
                 f'<h4>Tren Penutupan IHSG (30 Hari Bursa Terakhir)</h4>'
                 f'<span class="mono">Rentang: {low_30:,.2f} – {high_30:,.2f}</span>'
                 f'</div></div>',
                 unsafe_allow_html=True,
             )
-            st.area_chart(recent_close, height=185, color="#3B82F6", use_container_width=True)
+            st.vega_lite_chart(
+                chart_df,
+                {
+                    "height": 230,
+                    "background": "transparent",
+                    "padding": {"left": 8, "right": 12, "top": 12, "bottom": 8},
+                    "config": {
+                        "view": {"stroke": "transparent"},
+                        "axis": {
+                            "gridColor": "#22304A",
+                            "domainColor": "#22304A",
+                            "tickColor": "#22304A",
+                            "labelColor": "#94A3B8",
+                            "labelFont": "JetBrains Mono, monospace",
+                            "labelFontSize": 11,
+                        },
+                    },
+                    "mark": {
+                        "type": "area",
+                        "line": {"color": "#3B82F6", "width": 2.2},
+                        "color": {
+                            "x1": 1, "y1": 1, "x2": 1, "y2": 0,
+                            "gradient": "linear",
+                            "stops": [
+                                {"offset": 0, "color": "rgba(59, 130, 246, 0.02)"},
+                                {"offset": 1, "color": "rgba(59, 130, 246, 0.28)"},
+                            ],
+                        },
+                        "point": {"color": "#60A5FA", "size": 28, "filled": True},
+                    },
+                    "encoding": {
+                        "x": {
+                            "field": "Tanggal",
+                            "type": "temporal",
+                            "title": None,
+                            "axis": {"format": "%d %b", "tickCount": 6, "grid": False},
+                        },
+                        "y": {
+                            "field": "IHSG",
+                            "type": "quantitative",
+                            "title": None,
+                            "scale": {"domain": [y_min, y_max], "zero": False, "nice": True},
+                            "axis": {"format": ",.0f", "tickCount": 5},
+                        },
+                        "tooltip": [
+                            {"field": "Tanggal", "type": "temporal", "title": "Tanggal", "format": "%d %b %Y"},
+                            {"field": "IHSG", "type": "quantitative", "title": "Penutupan IHSG", "format": ",.2f"},
+                        ],
+                    },
+                },
+                use_container_width=True,
+            )
 
         row = pd.DataFrame([auto_vals], columns=FEATURE_COLUMNS)
         X = prepare_input(row)
