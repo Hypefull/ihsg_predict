@@ -378,17 +378,30 @@ button[data-testid="stNumberInputStepDown"], button[data-testid="stNumberInputSt
 .st-key-stockbit_chart_mode [role="radiogroup"] label:has(input:checked) p { color: #fff !important; }
 .st-key-stockbit_chart_mode [role="radiogroup"] label p { font-size: .82rem; font-weight: 700; }
 
-/* Fix Vega-Lite chart 0px width before fullscreen */
+/* Vega-Lite chart: full container width without overflowing right */
 [data-testid="stVegaLiteChart"],
 [data-testid="stArrowVegaLiteChart"],
 [data-testid="stVegaLiteChart"] > div,
 [data-testid="stArrowVegaLiteChart"] > div,
 [data-testid="stElementContainer"]:has(.vega-embed),
 .vega-embed,
+.vega-embed.has-actions,
 .vega-embed .chart-wrapper {
   width: 100% !important;
-  min-width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding-right: 0 !important;
   display: block !important;
+  overflow: hidden !important;
+}
+.vega-embed canvas,
+.vega-embed svg {
+  max-width: 100% !important;
+  display: block !important;
+}
+.vega-embed summary {
+  top: 6px !important;
+  right: 6px !important;
 }
 
 /* Verdict Card */
@@ -481,7 +494,7 @@ def fetch_latest_features(as_of_date_str: str):
     """
     Ambil IHSG (^JKSE) dan USD/IDR (IDR=X) sampai as_of_date_str, hitung 25 fitur
     dengan fungsi yang sama seperti notebook, dan kembalikan fitur hari bursa terakhir.
-    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_ohlcv)
+    Return: (features, obs_date_str, ihsg_close, fx_close, catatan, recent_close_series)
     """
     end_dt = datetime.strptime(as_of_date_str, "%Y-%m-%d") + timedelta(days=1)
     start_dt = end_dt - timedelta(days=300)   # cukup panjang agar EMA/RSI stabil
@@ -752,7 +765,7 @@ def page_auto(model):
         if note:
             st.info(note)
 
-        # Grafik bergaya Stockbit (ordinal tanpa celah libur, satu sumbu Y di kanan)
+        # Grafik bergaya Stockbit (proporsional, tanpa celah libur, satu sumbu Y di kanan)
         bulan_id = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
                     "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
         chart_df = recent_ohlcv.copy()
@@ -800,13 +813,13 @@ def page_auto(model):
         hdr_col, mode_col = st.columns([3.4, 1])
         with hdr_col:
             st.markdown(
-                f'<div class="sec-card" style="margin-bottom:.4rem;padding:.85rem 1.1rem;">'
-                f'<div class="sec-head" style="margin-bottom:.3rem;">'
+                f'<div class="sec-card" style="margin-bottom:.35rem;padding:.75rem 1rem;">'
+                f'<div class="sec-head" style="margin-bottom:.25rem;">'
                 f'<h4>IHSG • IDX Composite <span class="pill {chg_cls} mono" style="margin-left:.4rem;">'
                 f'{chg_sign}{diff_pts:,.2f} ({chg_sign}{diff_pct:.2f}%)</span></h4>'
                 f'<span class="mono">{n_bars} Hari Bursa</span>'
                 f'</div>'
-                f'<div class="mono" style="font-size:.78rem;color:var(--muted);display:flex;gap:.95rem;flex-wrap:wrap;">'
+                f'<div class="mono" style="font-size:.78rem;color:var(--muted);display:flex;gap:.9rem;flex-wrap:wrap;">'
                 f'<span>O <b style="color:var(--ink)">{last_row["Open"]:,.2f}</b></span>'
                 f'<span>H <b style="color:var(--up)">{last_row["High"]:,.2f}</b></span>'
                 f'<span>L <b style="color:var(--down)">{last_row["Low"]:,.2f}</b></span>'
@@ -864,14 +877,14 @@ def page_auto(model):
         if chart_mode == "Area":
             low_p, high_p = float(chart_df["Close"].min()), float(chart_df["Close"].max())
             span = high_p - low_p
-            pad = max(span * 0.18, high_p * 0.005, 1.0)
+            pad = max(span * 0.16, high_p * 0.005, 1.0)
             y_min, y_max = low_p - pad, high_p + pad
 
             spec = {
-                "height": 265,
+                "height": 185,
                 "autosize": {"type": "fit-x", "contains": "padding"},
                 "background": "#111A2E",
-                "padding": {"left": 14, "right": 10, "top": 14, "bottom": 10},
+                "padding": {"left": 8, "right": 6, "top": 10, "bottom": 6},
                 "config": base_config,
                 "layer": [
                     {
@@ -894,7 +907,7 @@ def page_auto(model):
                                 "type": "quantitative",
                                 "title": None,
                                 "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 5},
+                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 4},
                             },
                         },
                     },
@@ -928,7 +941,7 @@ def page_auto(model):
                         },
                     },
                     {
-                        "mark": {"type": "point", "filled": True, "size": 75, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
+                        "mark": {"type": "point", "filled": True, "size": 70, "color": accent, "stroke": "#FFFFFF", "strokeWidth": 1.5},
                         "encoding": {
                             "x": {"field": "TanggalKey", "type": "ordinal", "sort": None, "axis": None},
                             "y": {"field": "Close", "type": "quantitative", "axis": None},
@@ -940,8 +953,8 @@ def page_auto(model):
         else:
             low_p, high_p = float(chart_df["Low"].min()), float(chart_df["High"].max())
             span = high_p - low_p
-            pad_top = max(span * 0.14, high_p * 0.004, 1.0)
-            pad_bot = max(span * 0.24, high_p * 0.007, 1.5)
+            pad_top = max(span * 0.12, high_p * 0.004, 1.0)
+            pad_bot = max(span * 0.22, high_p * 0.007, 1.5)
             y_min, y_max = low_p - pad_bot, high_p + pad_top
 
             max_vol = float(chart_df["Volume"].max())
@@ -949,10 +962,10 @@ def page_auto(model):
             color_scale = {"domain": ["Naik", "Turun"], "range": ["#10B981", "#EF4444"]}
 
             spec = {
-                "height": 285,
+                "height": 205,
                 "autosize": {"type": "fit-x", "contains": "padding"},
                 "background": "#111A2E",
-                "padding": {"left": 14, "right": 10, "top": 14, "bottom": 10},
+                "padding": {"left": 8, "right": 6, "top": 10, "bottom": 6},
                 "resolve": {"scale": {"y": "independent"}},
                 "config": base_config,
                 "layer": [
@@ -978,7 +991,7 @@ def page_auto(model):
                                 "type": "quantitative",
                                 "title": None,
                                 "scale": {"domain": [y_min, y_max], "zero": False},
-                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 5},
+                                "axis": {"orient": "right", "format": ",.0f", "tickCount": 4},
                             },
                             "y2": {"field": "High"},
                             "color": {"field": "Arah", "type": "nominal", "scale": color_scale, "legend": None},
