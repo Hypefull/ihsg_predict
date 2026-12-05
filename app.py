@@ -146,9 +146,9 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-LIGHT = dict(paper="#F4F6F9", card="#FFFFFF", ink="#13243D", muted="#5E6C84", line="#DCE2EB",
-             up="#0E8A5F", upbg="#E4F5EE", upline="#A9DCC7", down="#C8363B", downbg="#FBE9EA",
-             downline="#F0B8BB", blue="#1F4E8C", bluehover="#173E71", side="#FFFFFF", hero="#13243D")
+LIGHT = dict(paper="#E2E6EC", card="#EDF0F5", ink="#13243D", muted="#4E5C73", line="#CBD2DE",
+            up="#0D7A54", upbg="#D5EBE1", upline="#9ACBB6", down="#B83237", downbg="#F0D8DA",
+            downline="#DFA5A8", blue="#1F4E8C", bluehover="#173E71", side="#E7EBF0", hero="#13243D")
 DARK = dict(paper="#0B1220", card="#131D30", ink="#E6ECF5", muted="#93A1B8", line="#26334A",
             up="#34D399", upbg="#0F2E27", upline="#1D5C4A", down="#F87171", downbg="#35181B",
             downline="#6B2C31", blue="#3B82F6", bluehover="#2F6FDB", side="#0F182A", hero="#16233D")
