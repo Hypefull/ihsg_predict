@@ -1,12 +1,15 @@
 """
 IHSG Next-Day Direction Predictor
-Run:
-    pip install -r requirements.txt yfinance
-    py -m streamlit run app.py
-    hahahahah
 
-Place best_model.joblib in the same directory as this file.
-The model expects the 25 engineered features listed in FEATURE_COLUMNS.
+Jalankan:
+    pip install -r requirements.txt
+    python -m streamlit run app.py
+
+Letakkan best_model.joblib di folder yang sama dengan file ini.
+
+PENTING: fungsi rsi(), build_features(), dan kelas Winsorizer di bawah ini harus
+IDENTIK dengan yang dipakai di notebook training. Jangan diubah sendiri-sendiri.
+Versi scikit-learn harus sama dengan saat model disimpan (1.6.1).
 """
 
 import os
@@ -56,11 +59,61 @@ try:
 except Exception:
     pass
 
-st.set_page_config(
-    page_title="IHSG Direction Predictor",
-    page_icon="📈",
-    layout="wide",
-)
+
+# --------------------------------------------------------------------------
+# Feature engineering: SALINAN PERSIS dari notebook
+# --------------------------------------------------------------------------
+def rsi(close, n=14):
+    d = close.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn)
+
+
+def build_features(df, lag_fx=True):
+    X = pd.DataFrame(index=df.index)
+    c, h, l, v = df["ihsg_Close"], df["ihsg_High"], df["ihsg_Low"], df["ihsg_Volume"]
+    r1 = c.pct_change()
+
+    # --- Teknikal IHSG ---
+    for k in (1, 5, 10):
+        X[f"ret_{k}d"] = c.pct_change(k)
+    for k in (5, 10, 20):
+        X[f"close_sma{k}"] = c / c.rolling(k).mean()
+        X[f"close_ema{k}"] = c / c.ewm(span=k, adjust=False).mean()
+    X["rsi14"] = rsi(c, 14)
+    ema12, ema26 = c.ewm(span=12, adjust=False).mean(), c.ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    sig = macd.ewm(span=9, adjust=False).mean()
+    X["macd"], X["macd_signal"] = macd / c, sig / c
+    ma20, sd20 = c.rolling(20).mean(), c.rolling(20).std()
+    X["bb_pctb"] = (c - (ma20 - 2 * sd20)) / (4 * sd20)
+    ll, hh = l.rolling(14).min(), h.rolling(14).max()
+    X["stoch_k"] = 100 * (c - ll) / (hh - ll)
+    tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+    X["atr14_pct"] = tr.rolling(14).mean() / c
+    X["vol10"] = r1.rolling(10).std()
+    X["volume_chg"] = v.pct_change().replace([np.inf, -np.inf], np.nan)
+
+    # --- Kurs USD/IDR ---
+    fc = df["fx_Close"]
+    FX = pd.DataFrame(index=df.index)
+    FX["fx_ret_1d"] = fc.pct_change()
+    FX["fx_ret_5d"] = fc.pct_change(5)
+    FX["fx_close_sma10"] = fc / fc.rolling(10).mean()
+    FX["fx_vol10"] = fc.pct_change().rolling(10).std()
+    if lag_fx:
+        FX = FX.shift(1)
+    X = X.join(FX)
+
+    # --- Kategorikal turunan ---
+    X["day_of_week"] = df.index.dayofweek.astype(str)
+    X["month"] = df.index.month.astype(str)
+    X["rsi_zone"] = pd.cut(X["rsi14"], [-np.inf, 30, 70, np.inf],
+                           labels=["oversold", "netral", "overbought"]).astype(str)
+    X["macd_cross"] = np.where(macd > sig, "bullish", "bearish")
+    return X
+
 
 FEATURE_COLUMNS = [
     "ret_1d", "ret_5d", "ret_10d",
@@ -351,81 +404,67 @@ def render_prediction_result(model, X: pd.DataFrame, obs_label: Optional[str] = 
         classes = list(model.classes_)
         p_up = float(probs[classes.index(1)]) if 1 in classes else None
         p_down = float(probs[classes.index(0)]) if 0 in classes else None
-        a, b = st.columns(2)
-        if p_up is not None:
-            a.metric("Probabilitas naik", f"{p_up:.1%}")
-        if p_down is not None:
-            b.metric("Probabilitas turun", f"{p_down:.1%}")
 
-    st.caption(
-        "Ini adalah keluaran model machine learning, bukan saran "
-        "investasi atau jaminan pergerakan IHSG."
+    sub = (
+        f"Berdasarkan data penutupan <b>{obs_label}</b> untuk hari bursa berikutnya."
+        if obs_label else "Berdasarkan fitur yang Anda masukkan."
     )
-
-
-def main():
-    st.title("📈 IHSG Next-Day Direction Predictor")
-    st.caption(
-        "Aplikasi demo untuk menguji model classification arah IHSG "
-        "berdasarkan fitur teknikal IHSG dan USD/IDR."
-    )
-
-    with st.expander("Tentang model & format data", expanded=False):
-        st.markdown(
-            """
-            **Model:** Random Forest di dalam pipeline preprocessing.
-
-            **Target yang diasumsikan:** `1 = IHSG naik`, `0 = IHSG turun`.
-
-            **Catatan penting:** Mode **Auto** mengambil data historis terbaru
-            dari Yahoo Finance (`^JKSE` dan `IDR=X`) untuk tanggal observasi
-            terkini (hari ini/hari bursa terakhir) guna memprediksi arah hari
-            bursa berikutnya. Pastikan rumus indikator selaras dengan skrip
-            training Anda.
-            """
+    bar = ""
+    if p_up is not None and p_down is not None:
+        bar = (
+            f'<div class="probbar"><div class="u" style="width:{p_up*100:.1f}%"></div>'
+            f'<div class="d" style="width:{p_down*100:.1f}%"></div></div>'
+            f'<div class="problegend"><span class="u">Naik {p_up:.1%}</span>'
+            f'<span class="d">Turun {p_down:.1%}</span></div>'
         )
+    st.markdown(
+        f'''<div class="verdict {cls}">
+        <p class="small">Prediksi arah IHSG</p>
+        <p class="big">{arrow} {label}</p>
+        <p class="sub">{sub}</p>{bar}</div>''',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="disclaimer">Ini keluaran model machine learning, bukan saran '
+        'investasi atau jaminan pergerakan IHSG. Arah harian IHSG sangat sulit ditebak; '
+        'probabilitas yang mendekati 50% berarti model hampir tidak yakin.</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def hero(title: str, text: str):
+    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{text}</p></div>', unsafe_allow_html=True)
+
+
+def page_auto(model):
+    hero("Prediksi Otomatis",
+         "Ambil data pasar terbaru dari Yahoo Finance, hitung indikator, lalu prediksi arah IHSG di hari bursa berikutnya.")
+    today_jkt = datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y-%m-%d")
+    col_d, col_b = st.columns([2, 1])
+    with col_d:
+        target_obs_date = st.date_input(
+            "Tanggal referensi (WIB)",
+            value=datetime.strptime(today_jkt, "%Y-%m-%d").date(),
+        )
+    with col_b:
+        st.write("")
+        st.write("")
+        refresh_btn = st.button("🔄 Refresh data pasar", use_container_width=True)
+    if refresh_btn:
+        fetch_latest_features.clear()
+
+    st.caption("Gunakan setelah bursa tutup (sekitar pukul 16.15 WIB) agar data hari ini sudah final.")
 
     try:
-        model = load_model()
-    except Exception as e:
-        st.error("Model gagal dimuat.")
-        st.exception(e)
-        st.stop()
-
-    st.success("Model berhasil dimuat.")
-    st.write("Pilih cara memasukkan fitur prediksi:")
-
-    mode = st.radio(
-        "Metode input",
-        ["Auto (Tanggal terbaru)", "Upload CSV", "Input manual"],
-        horizontal=True,
-    )
-
-    if mode == "Auto (Tanggal terbaru)":
-        today_jkt = datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y-%m-%d")
-        st.markdown("#### Ambil data otomatis untuk tanggal terbaru")
-        col_d, col_b = st.columns([2, 1])
-        with col_d:
-            target_obs_date = st.date_input(
-                "Tanggal referensi / hari ini (WIB)",
-                value=datetime.strptime(today_jkt, "%Y-%m-%d").date(),
-            )
-        with col_b:
-            st.write("")
-            st.write("")
-            refresh_btn = st.button("🔄 Refresh data pasar", use_container_width=True)
-
-        if refresh_btn:
-            fetch_latest_features.clear()
-
-        try:
-            auto_vals, actual_obs_date, ihsg_close, fx_close = fetch_latest_features(
-                target_obs_date.strftime("%Y-%m-%d")
-            )
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Tanggal data observasi", actual_obs_date)
-            m2.metric("Penutupan IHSG", f"{ihsg_close:,.2f}")
-            m3.metric("Kurs USD/IDR", f"{fx_close:,.2f}")
+        auto_vals, actual_obs_date, ihsg_close, fx_close, note = fetch_latest_features(
+            target_obs_date.strftime("%Y-%m-%d")
+        )
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Tanggal data observasi", actual_obs_date)
+        m2.metric("Penutupan IHSG", f"{ihsg_close:,.2f}")
+        m3.metric("Kurs USD/IDR", f"{fx_close:,.2f}")
+        if note:
+            st.info(note)
 
         row = pd.DataFrame([auto_vals], columns=FEATURE_COLUMNS)
         X = prepare_input(row)
@@ -436,114 +475,91 @@ def main():
     except Exception as e:
         st.error("Gagal mengambil atau memproses data otomatis: " + str(e))
 
-    elif mode == "Upload CSV":
-        st.markdown("#### Upload data fitur")
-        st.write(
-            "CSV harus memiliki 25 kolom fitur. Anda dapat mengunggah "
-            "beberapa baris sekaligus."
-        )
-        template = pd.DataFrame([{**DEFAULTS,
-            "day_of_week": "0", "month": "1",
-            "rsi_zone": "netral", "macd_cross": "bullish"
-        }])[FEATURE_COLUMNS]
-        st.download_button(
-            "⬇️ Download template CSV",
-            data=template.to_csv(index=False).encode("utf-8"),
-            file_name="template_fitur_ihsg.csv",
-            mime="text/csv",
-        )
-        uploaded = st.file_uploader("Pilih file CSV", type=["csv"])
-        if uploaded is not None:
-            try:
-                raw = pd.read_csv(uploaded)
-                X = prepare_input(raw)
-                st.write("Preview data:")
-                st.dataframe(X.head(10), use_container_width=True)
-                if st.button("🔮 Prediksi data CSV", type="primary"):
-                    preds = model.predict(X)
-                    result = raw.copy()
-                    result["prediksi_arah_ihsg"] = [
-                        prediction_label(p) for p in preds
-                    ]
-                    if hasattr(model, "predict_proba"):
-                        probs = model.predict_proba(X)
-                        classes = list(model.classes_)
-                        if 1 in classes:
-                            result["probabilitas_naik"] = probs[:, classes.index(1)]
-                        if 0 in classes:
-                            result["probabilitas_turun"] = probs[:, classes.index(0)]
-                    st.subheader("Hasil prediksi")
-                    st.dataframe(result, use_container_width=True)
-                    st.download_button(
-                        "⬇️ Download hasil prediksi",
-                        data=result.to_csv(index=False).encode("utf-8"),
-                        file_name="hasil_prediksi_ihsg.csv",
-                        mime="text/csv",
-                    )
-            except Exception as e:
-                st.error(str(e))
 
-    else:
-        st.markdown("#### Input fitur secara manual")
-        st.warning(
-            "Masukkan nilai fitur yang sudah dihitung dari data historis. "
-            "Nilai default hanya untuk demo antarmuka, bukan data pasar aktual."
-        )
-
-        with st.form("manual_prediction"):
-            st.markdown("**Return & moving average**")
-            c1, c2, c3 = st.columns(3)
-            values = {}
-            for i, col in enumerate([
-                "ret_1d", "ret_5d", "ret_10d",
-                "close_sma5", "close_ema5", "close_sma10",
-                "close_ema10", "close_sma20", "close_ema20",
-            ]):
-                with [c1, c2, c3][i % 3]:
-                    values[col] = st.number_input(
-                        col, value=float(DEFAULTS[col]), format="%.6f"
-                    )
-
-            st.markdown("**Momentum & volatility indicators**")
-            c1, c2, c3 = st.columns(3)
-            for i, col in enumerate([
-                "rsi14", "macd", "macd_signal", "bb_pctb", "stoch_k",
-                "atr14_pct", "vol10", "volume_chg",
-            ]):
-                with [c1, c2, c3][i % 3]:
-                    values[col] = st.number_input(
-                        col, value=float(DEFAULTS[col]), format="%.6f"
-                    )
-
-            st.markdown("**USD/IDR indicators**")
-            c1, c2, c3 = st.columns(3)
-            for i, col in enumerate([
-                "fx_ret_1d", "fx_ret_5d", "fx_close_sma10", "fx_vol10"
-            ]):
-                with [c1, c2, c3][i % 3]:
-                    values[col] = st.number_input(
-                        col, value=float(DEFAULTS[col]), format="%.6f"
-                    )
-
-            st.markdown("**Calendar & categorical indicators**")
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                values["day_of_week"] = st.selectbox(
-                    "day_of_week", ["0", "1", "2", "3", "4"],
-                    help="0=Senin, 4=Jumat (sesuaikan dengan encoding dataset)."
+def page_csv(model):
+    hero("Upload CSV", "Prediksi banyak baris sekaligus. File harus memuat 25 kolom fitur.")
+    template = pd.DataFrame([{**DEFAULTS,
+        "day_of_week": "0", "month": "1",
+        "rsi_zone": "netral", "macd_cross": "bullish"
+    }])[FEATURE_COLUMNS]
+    st.download_button(
+        "⬇️ Unduh template CSV",
+        data=template.to_csv(index=False).encode("utf-8"),
+        file_name="template_fitur_ihsg.csv",
+        mime="text/csv",
+    )
+    st.caption("Kolom harus dihitung dengan rumus yang sama seperti notebook training "
+               "(mis. close_sma5 = harga / rata-rata 5 hari, bukan selisihnya).")
+    uploaded = st.file_uploader("Pilih file CSV", type=["csv"])
+    if uploaded is not None:
+        try:
+            raw = pd.read_csv(uploaded)
+            X = prepare_input(raw)
+            st.markdown("#### Pratinjau data")
+            st.dataframe(X.head(10), use_container_width=True)
+            if st.button("🔮 Prediksi data CSV", type="primary", use_container_width=True):
+                preds = model.predict(X)
+                result = raw.copy()
+                result["prediksi_arah_ihsg"] = [prediction_label(p) for p in preds]
+                if hasattr(model, "predict_proba"):
+                    probs = model.predict_proba(X)
+                    classes = list(model.classes_)
+                    if 1 in classes:
+                        result["probabilitas_naik"] = probs[:, classes.index(1)]
+                    if 0 in classes:
+                        result["probabilitas_turun"] = probs[:, classes.index(0)]
+                st.markdown("#### Hasil prediksi")
+                st.dataframe(result, use_container_width=True)
+                st.download_button(
+                    "⬇️ Unduh hasil prediksi",
+                    data=result.to_csv(index=False).encode("utf-8"),
+                    file_name="hasil_prediksi_ihsg.csv",
+                    mime="text/csv",
                 )
-            with c2:
-                values["month"] = st.selectbox(
-                    "month", [str(i) for i in range(1, 13)]
-                )
-            with c3:
-                values["rsi_zone"] = st.selectbox(
-                    "rsi_zone", ["netral", "overbought", "oversold"]
-                )
-            with c4:
-                values["macd_cross"] = st.selectbox(
-                    "macd_cross", ["bullish", "bearish"]
-                )
+        except Exception as e:
+            st.error(str(e))
+
+
+def page_manual(model):
+    hero("Input Manual",
+         "Isi nilai fitur sendiri untuk mencoba model. Nilai awal hanya contoh netral, bukan data pasar aktual.")
+    with st.form("manual_prediction"):
+        values = {}
+
+        def number_group(title, cols, hint=None):
+            st.markdown(f"**{title}**")
+            if hint:
+                st.caption(hint)
+            cs = st.columns(3)
+            for i, col in enumerate(cols):
+                with cs[i % 3]:
+                    values[col] = st.number_input(col, value=float(DEFAULTS[col]), format="%.6f")
+
+        number_group("Return & rasio harga terhadap moving average", [
+            "ret_1d", "ret_5d", "ret_10d", "close_sma5", "close_ema5",
+            "close_sma10", "close_ema10", "close_sma20", "close_ema20"],
+            hint="close_sma/ema = harga penutupan dibagi rata-rata (1.0 = sama dengan rata-rata). "
+                 "Return berupa pecahan (0.01 = 1%).")
+        number_group("Momentum & volatilitas", [
+            "rsi14", "macd", "macd_signal", "bb_pctb", "stoch_k",
+            "atr14_pct", "vol10", "volume_chg"],
+            hint="macd dan macd_signal sudah dibagi harga penutupan (nilai kecil, mis. 0.003).")
+        number_group("Indikator USD/IDR (sudah di-lag 1 hari)", [
+            "fx_ret_1d", "fx_ret_5d", "fx_close_sma10", "fx_vol10"])
+
+        st.markdown("**Kalender & kategori**")
+        c1, c2 = st.columns(2)
+        c3, c4 = st.columns(2)
+        with c1:
+            values["day_of_week"] = st.selectbox(
+                "day_of_week", ["0", "1", "2", "3", "4"],
+                help="0=Senin, 4=Jumat (hari observasi, bukan hari yang diprediksi).")
+        with c2:
+            values["month"] = st.selectbox("month", [str(i) for i in range(1, 13)])
+        with c3:
+            values["rsi_zone"] = st.selectbox("rsi_zone", ["netral", "overbought", "oversold"])
+        with c4:
+            values["macd_cross"] = st.selectbox("macd_cross", ["bullish", "bearish"])
 
         submitted = st.form_submit_button("🔮 Prediksi arah IHSG", type="primary", use_container_width=True)
 
@@ -554,10 +570,83 @@ def main():
         except Exception as e:
             st.error("Prediksi gagal: " + str(e))
 
-    st.divider()
-    st.caption(
-        "Educational project · Hasil prediksi bergantung pada kualitas data, "
-        "feature engineering, dan kesesuaian preprocessing saat training."
+
+def page_about():
+    hero("Tentang Model", "Cara kerja, target prediksi, dan batasan penggunaan.")
+    st.markdown(
+        """
+**Model:** Random Forest di dalam pipeline preprocessing (winsorizing, one-hot encoding).
+
+**Target:** `1 = IHSG naik`, `0 = IHSG turun` pada hari bursa berikutnya
+(penutupan besok dibanding penutupan hari ini).
+
+**Fitur (25):** return, rasio harga terhadap rata-rata bergerak (SMA/EMA), RSI (Wilder),
+MACD (dinormalisasi harga), Bollinger %B, Stochastic, ATR, volatilitas, perubahan volume,
+indikator USD/IDR (di-lag 1 hari), serta hari, bulan, zona RSI, dan persilangan MACD.
+
+**Sumber data otomatis:** Yahoo Finance (`^JKSE` dan `IDR=X`). Rumus fitur di aplikasi
+disalin persis dari notebook training agar preprocessing identik.
+
+**Catatan:** arah harian IHSG mendekati acak, sehingga akurasi model wajar hanya
+sedikit di atas tebakan. Ini proyek edukasi, bukan saran investasi.
+        """
+    )
+
+
+PAGES = ["📈  Prediksi Otomatis", "📄  Upload CSV", "✍️  Input Manual", "ℹ️  Tentang Model"]
+
+
+def _sync(src: str, dst: str):
+    st.session_state[dst] = st.session_state[src]
+
+
+def main():
+    for k in ("nav_side", "nav_top"):
+        if k not in st.session_state:
+            st.session_state[k] = PAGES[0]
+    with st.sidebar:
+        st.markdown(
+            '<div class="brand"><div class="logo">📈</div><div><b>IHSG Predictor</b>'
+            '<small>Arah pasar esok hari</small></div></div>',
+            unsafe_allow_html=True,
+        )
+        st.radio("Menu", PAGES, key="nav_side", label_visibility="collapsed",
+                 on_change=_sync, args=("nav_side", "nav_top"))
+        st.divider()
+        dark = st.toggle("🌙 Mode gelap", key="dark_mode")
+        st.caption("Proyek edukasi. Bukan saran investasi.")
+
+    st.markdown(build_css(dark), unsafe_allow_html=True)
+    st.radio("Menu", PAGES, key="nav_top", horizontal=True, label_visibility="collapsed",
+             on_change=_sync, args=("nav_top", "nav_side"))
+    page = st.session_state["nav_side"]
+
+    if sklearn.__version__ != TRAIN_SKLEARN_VERSION:
+        st.warning(
+            f"Versi scikit-learn di server ({sklearn.__version__}) berbeda dari saat model dilatih "
+            f"({TRAIN_SKLEARN_VERSION}). Prediksi bisa keliru. Pasang scikit-learn=={TRAIN_SKLEARN_VERSION}."
+        )
+
+    try:
+        model = load_model()
+    except Exception as e:
+        st.error("Model gagal dimuat.")
+        st.exception(e)
+        st.stop()
+
+    if page == PAGES[0]:
+        page_auto(model)
+    elif page == PAGES[1]:
+        page_csv(model)
+    elif page == PAGES[2]:
+        page_manual(model)
+    else:
+        page_about()
+
+    st.markdown(
+        '<div class="foot">Hasil prediksi bergantung pada kualitas data, feature '
+        'engineering, dan kesesuaian preprocessing saat training.</div>',
+        unsafe_allow_html=True,
     )
 
 
