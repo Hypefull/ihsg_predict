@@ -188,10 +188,11 @@ jupyter notebook ihsg_prediction.ipynb
 
 ## Anggota kelompok
 
-| Nama | NIM |
+| Nama |
 | --- | --- |
-| _(isi)_ | _(isi)_ |
-| _(isi)_ | _(isi)_ |
+| Nevan Garreth Adrianson |
+| Glensky Kon |
+| Ezekiel Farrel Tripriyogo |
 
 ## Lisensi dan penafian
 
